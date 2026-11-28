@@ -31,3 +31,6 @@ const questions = [
   next.addEventListener('click',()=>{if(current<questions.length-1){current++;render();}});back.addEventListener('click',()=>{if(current>0){current--;render();}});
   document.querySelector('#quiz-whatsapp').addEventListener('click',event=>{const message='¡Hola! Me gustaría empezar mi camino musical con La Nota Verde. Aquí va mi perfil:\n\n'+questions.map((q,i)=>`${q.q} ${answers[i]||'—'}`).join('\n')+'\n\n¡Quiero saber cómo empezar!';event.currentTarget.href=`https://wa.me/?text=${encodeURIComponent(message)}`;});render();
 </script>
+<style>
+  #empezar h2, #quiz-question { font-family:'Anonymous Pro',ui-monospace,monospace; }
+</style>
