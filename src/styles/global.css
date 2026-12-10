@@ -143,3 +143,22 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); }
 @keyframes lnv-image-fade-out { from { opacity:1; } to { opacity:0; visibility:hidden; } }
 @keyframes lnv-image-fade-in { from { opacity:0; } to { opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .page-transition-ready .page-transition,.page-transition-out .page-transition { animation:none!important; } .page-transition { display:none!important; } }
+
+/* Readable controls on light surfaces; fretboards keep their dark palette. */
+:root[data-theme='light'] .guitar-interval-toggle { color:#29362f; background:#f7fff9; border-color:#609e75; }
+:root[data-theme='light'] .guitar-interval-toggle:hover { color:#16261c; background:#def5e6; }
+:root[data-theme='light'] .guitar-select,
+:root[data-theme='light'] .guitar-select option { color:#1e3025; background:#f7fff9; border-color:#609e75; }
+:root[data-theme='light'] .guitar-select:hover { background:#e4f6ea; border-color:#087f3b; }
+:root[data-theme='light'] .guitar-select:focus-visible { outline-color:#087f3b; }
+:root[data-theme='light'] .guitar-settings-card .note-display-toggle button { color:#29362f; border-color:#609e75; }
+:root[data-theme='light'] .guitar-settings-card .note-display-toggle button[aria-pressed='true'] { color:#07100b; background:#72ff9b; }
+:root[data-theme='light'] .guitar-chords-card .voicing-toggle { color:#29362f; border-color:#609e75; }
+:root[data-theme='light'] .guitar-chords-card .voicing-toggle:hover,
+:root[data-theme='light'] .guitar-chords-card .voicing-toggle.is-active { color:#07100b; background:#72ff9b; }
+:root[data-theme='light'] .guitar-highlight-card .scale-context { color:#09536b; border-color:#2c8096; background:#e8f8fc; }
+:root[data-theme='light'] .relative-minor-context { color:#9d4000; border-color:#b45c1d; background:#fff0df; }
+:root[data-theme='light'] .guitar-highlight-card .note-filter.is-active { color:#07592c; border-color:#087f3b; background:#cef5db; }
+.site-chrome #theme-toggle { color:#e6ffef; }
+#contenido, #app-footer { transition:padding-left .3s ease; }
+#app-footer { position:relative; z-index:1; background:var(--surface); }

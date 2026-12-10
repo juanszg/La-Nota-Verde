@@ -18,6 +18,26 @@ const chords = [
   { name: 'Fmaj7', root: '6.ª cuerda', shape: '1 3 2 2 1 1', frets: ['1','3','2','2','1','1'] },
   { name: 'Gmaj7', root: '6.ª cuerda', shape: '3 2 0 0 0 2', frets: ['3','2','0','0','0','2'] },
 ];
+chords.push(
+  {name:'Bm7',root:'5.ª cuerda',shape:'x 2 4 2 3 2',frets:['x','2','4','2','3','2']},
+  {name:'Cm7',root:'5.ª cuerda',shape:'x 3 5 3 4 3',frets:['x','3','5','3','4','3']},
+  {name:'Fm7',root:'6.ª cuerda',shape:'1 3 1 1 1 1',frets:['1','3','1','1','1','1']},
+  {name:'Gm7',root:'6.ª cuerda',shape:'3 5 3 3 3 3',frets:['3','5','3','3','3','3']}
+);
+const rootOrder=['A','B','C','D','E','F','G'];
+const qualityOrder=(name:string)=>name.includes('maj')?0:name.includes('m')?1:2;
+chords.sort((a,b)=>rootOrder.indexOf(a.name[0])-rootOrder.indexOf(b.name[0])||qualityOrder(a.name)-qualityOrder(b.name));
+const earChoices=[['0','Unísono','1J'],['1','2.ª menor','2m'],['2','2.ª mayor','2M'],['3','3.ª menor','3m'],['4','3.ª mayor','3M'],['5','4.ª justa','4J'],['6','Tritono','4A / 5d'],['7','5.ª justa','5J'],['8','6.ª menor','6m'],['9','6.ª mayor','6M'],['10','7.ª menor','7m'],['11','7.ª mayor','7M'],['12','Octava','8J']];
+const rhythmChoices=[['quarter','Negras','quarter','1 pulso'],['eighth','Corcheas','eighth','½ pulso'],['sixteenth','Semicorcheas','sixteenth','¼ de pulso'],['half','Blancas','half','2 pulsos'],['dotted','Corchea con puntillo + semicorchea','dotted','¾ + ¼ de pulso'],['syncopated','Síncopa','syncopated','Acentos desplazados'],['offbeat','Contratiempo','offbeat','Entre los pulsos'],['rests','Con silencios','rests','Toca y deja espacio']];
+const rhythmIcon=(kind:string)=>{
+  const head='<ellipse cx="11" cy="31" rx="6" ry="4" transform="rotate(-20 11 31)"/>';
+  const stem='<path d="M16 30V6" fill="none" stroke="currentColor" stroke-width="2.5"/>';
+  if(kind==='rests')return '<path d="m18 4-8 9 9 8-7 7 5 8-8-4 2-7 4-4-9-8Z"/>';
+  if(kind==='offbeat')return '<path d="m8 5 7 5-5 9-5 0 5-8"/><ellipse cx="24" cy="31" rx="5" ry="3.5"/><path d="M29 30V8" fill="none" stroke="currentColor" stroke-width="2.5"/>';
+  if(kind==='syncopated')return head+stem+'<circle cx="24" cy="29" r="2"/><path d="M3 38Q16 44 29 37" fill="none" stroke="currentColor" stroke-width="2"/>';
+  if(kind==='half')return '<ellipse cx="11" cy="31" rx="6" ry="4" transform="rotate(-20 11 31)" fill="none" stroke="currentColor" stroke-width="2.5"/>'+stem;
+  return head+stem+(kind==='quarter'?'':'<path d="M16 6q15 6 6 17 3-8-6-10Z"/>')+(kind==='sixteenth'?'<path d="M16 13q14 6 7 15 1-7-7-9Z"/>':'')+(kind==='dotted'?'<circle cx="25" cy="30" r="2"/>':'');
+};
 const chordPalette = ['#72ff9b','#c4ff6b','#ffcc66','#ff8f70','#ff6f91','#d78cff','#8f9dff','#6edbff','#63f0d1','#b2f078','#ffd166','#ff9fbd'];
 const chordColor = (name: string): string => {
   const pitchNames = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
@@ -30,10 +50,10 @@ const chordColor = (name: string): string => {
   return chordPalette[pitchNames.indexOf(normalized)] || chordPalette[0];
 };
 ---
-<section id="herramientas" class="px-6 py-20 lg:px-8">
+<section id="herramientas" class="px-4 pt-4 pb-16 sm:px-6 lg:px-8">
   <div class="mx-auto max-w-7xl">
     
-    <div class="mt-10 grid gap-5 lg:grid-cols-2">
+    <div class="grid gap-5 lg:grid-cols-2">
       <article class="tool-card glow-hover surface rounded-3xl p-6 sm:p-7">
         <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">01 / Afinador</span><span class="text-2xl">◉</span></div>
         <h3 class="mt-5 text-2xl font-bold">Clava la nota.</h3><p class="mt-2 min-h-12 text-xs leading-6 text-[var(--text-muted)]">Usa el micrófono para medir la afinación estándar de tu guitarra.</p>
@@ -43,63 +63,58 @@ const chordColor = (name: string): string => {
       </article>
 
       <article class="tool-card glow-hover surface rounded-3xl p-6 sm:p-7 lg:col-start-2 lg:row-start-1">
-        <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">03 / Solfeo</span><span class="text-2xl">♫</span></div><h3 class="mt-5 text-2xl font-bold">Aprende la escala.</h3><p class="mt-2 text-xs leading-6 text-[var(--text-muted)]">Toca cada nota y canta la escala. Do mayor, sin sostenidos ni bemoles.</p>
-        <div class="mt-8 grid grid-cols-4 gap-2">{['Do','Re','Mi','Fa','Sol','La','Si','Do’'].map((note, i) => <button type="button" data-note={i} class="solfege-note glow-hover aspect-square rounded-xl border border-[var(--border)] control-surface text-lg font-bold transition hover:-translate-y-1 hover:border-neon hover:bg-neon/15 focus-visible:outline-2 focus-visible:outline-neon">{note}</button>)}</div>
+        <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">03 / Solfeo</span><span class="text-2xl">♫</span></div><h3 class="mt-5 text-2xl font-bold">Aprende la escala.</h3><p class="mt-2 text-xs leading-6 text-[var(--text-muted)]">Elige una tonalidad y una escala, escucha sus notas y practica cantándolas.</p>
+        <div class="solfege-selectors">
+          <label>Tonalidad<select id="solfege-root" class="metro-select">{['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'].map((name,i)=><option value={i}>{name}</option>)}</select></label>
+          <label>Escala<select id="solfege-scale" class="metro-select"><option value="major">Mayor</option><option value="minor">Menor natural</option><option value="harmonic">Menor armónica</option><option value="melodic">Menor melódica (ascendente)</option><option value="major-pent">Pentatónica mayor</option><option value="minor-pent">Pentatónica menor</option><option value="blues">Blues menor</option></select></label>
+        </div>
+        <button id="solfege-degrees" type="button" class="music-control mt-3" aria-pressed="false">Mostrar grados e intervalos</button>
+        <div id="solfege-notes" class="solfege-notes" role="group" aria-label="Notas de la escala"></div>
         <div class="mt-5 flex flex-wrap gap-2"><button type="button" id="solfege-chromatic-toggle" class="music-control" aria-pressed="false">＋ Ver teclas con alteraciones</button><button type="button" id="solfege-notation-toggle" class="music-control" aria-pressed="false" hidden>Mostrar bemoles ♭</button></div>
         <div id="solfege-piano" class="solfege-piano mt-3 hidden" role="group" aria-label="Teclas cromáticas del piano"></div>
-        <button id="solfege-play" class="mt-4 w-full rounded-xl border border-neon/30 px-4 py-3 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10">▶ Escuchar escala</button><p id="solfege-hint" class="mt-3 min-h-8 text-center text-[9px] leading-4 text-[var(--text-muted)]">Elige una nota o escucha la escala completa.</p>
+        <button id="solfege-play" class="mt-4 w-full rounded-xl border border-neon/30 px-4 py-3 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10">▶ Escuchar escala</button><p id="solfege-hint" aria-live="polite" class="mt-3 min-h-8 text-center text-[9px] leading-4 text-[var(--text-muted)]">Elige una nota o escucha la escala completa.</p>
       </article>
       <article class="tool-card chord-cheatsheet-panel glow-hover surface rounded-3xl p-6 sm:p-7 lg:col-span-2 lg:row-start-2">
-        <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">02 / Acordes</span><span class="text-2xl">⌁</span></div><div class="mt-5 flex flex-wrap items-center justify-between gap-3"><h3 id="chord-cheatsheet-title" class="text-2xl font-bold">Cheatsheet 7.ª.</h3><div class="chord-cheatsheet-controls"><label class="chord-note-filter-label" for="chord-note-filter">Nota a visualizar<select id="chord-note-filter" class="chord-note-filter"><option value="all">Todas</option><option value="C">C · Do</option><option value="D">D · Re</option><option value="E">E · Mi</option><option value="F">F · Fa</option><option value="G">G · Sol</option><option value="A">A · La</option><option value="B">B · Si</option></select></label><button id="chord-extension-toggle" type="button" class="rounded-xl border border-neon/40 px-4 py-2 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10 hover:shadow-[0_0_18px_rgb(99_245_140_/_0.2)]" aria-pressed="false">Ver acordes con 9.ª</button></div></div><p id="chord-cheatsheet-description" class="mt-2 text-xs leading-6 text-[var(--text-muted)]">Acordes esenciales con raíz en 4.ª, 5.ª y 6.ª cuerda. Cuerdas de 6.ª a 1.ª.</p>
+        <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">02 / Acordes</span><span class="text-2xl">⌁</span></div><div class="mt-5 flex flex-wrap items-center justify-between gap-3"><h3 id="chord-cheatsheet-title" class="text-2xl font-bold">Cheatsheet 7.ª.</h3><div class="chord-cheatsheet-controls"><button id="chord-extension-toggle" type="button" class="rounded-xl border border-neon/40 px-4 py-2 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10 hover:shadow-[0_0_18px_rgb(99_245_140_/_0.2)]" aria-pressed="false">Ver acordes con 9.ª</button></div></div><p id="chord-cheatsheet-description" class="mt-2 text-xs leading-6 text-[var(--text-muted)]">Acordes esenciales con raíz en 4.ª, 5.ª y 6.ª cuerda. Cuerdas de 6.ª a 1.ª.</p>
+        <div class="chord-root-tabs" role="group" aria-label="Mostrar acordes por nota"><button type="button" data-chord-root="all" aria-pressed="true">Todos</button>{['A','B','C','D','E','F','G'].map((note,i)=><button type="button" data-chord-root={note} aria-pressed="false" style={`--chord-color:${chordColor(note)}`}><strong>{note}</strong><small>{['La','Si','Do','Re','Mi','Fa','Sol'][i]}</small></button>)}</div>
         <div id="chord-cheatsheet-list" class="chord-cheatsheet-list mt-5 grid gap-3">{chords.map((chord) => <div role="button" tabindex="0" aria-label={`Ver detalles de ${chord.name}`} class="chord-cheatsheet-card rounded-xl border border-[var(--border)] bg-black/15 p-3" style={`--chord-color:${chordColor(chord.name)}`}><div class="flex items-center justify-between"><b class="text-lg">{chord.name}</b><span class="chord-root-label">{chord.root}</span></div><div class="mt-2 flex gap-1">{chord.frets.map((fret) => <span class="chord-fret-cell grid place-items-center rounded control-surface font-mono">{fret}</span>)}</div><p class="mt-1 font-mono text-[8px] text-[var(--text-muted)]">{chord.shape}</p></div>)}</div>
         <p class="mt-4 text-[9px] leading-4 text-[var(--text-muted)]">Números = traste · 0 = cuerda al aire · x = no tocar. Diagramas en orden 6.ª → 1.ª.</p>
       </article>
 
-      <article class="tool-card glow-hover surface rounded-3xl p-6 sm:p-7">
+      <article class="tool-card ear-card glow-hover surface rounded-3xl p-6 sm:p-7">
         <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">04 / Juego de oído</span><span class="text-2xl">耳</span></div>
         <h3 class="mt-5 text-2xl font-bold">¿Qué intervalo escuchas?</h3>
-        <p class="mt-2 min-h-12 text-xs leading-6 text-[var(--text-muted)]">Escucha dos notas y reconoce la distancia entre ellas. Puedes repetir el ejemplo antes de responder.</p>
+        <p class="mt-2 min-h-12 text-xs leading-6 text-[var(--text-muted)]">Escucha el piano y reconoce el intervalo. Siempre parte de Do4, asciende y conserva el mismo ritmo para ayudarte a memorizarlo.</p>
         <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-black/15 p-3"><span class="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Puntuación</span><strong id="ear-score" class="text-xs text-[var(--accent)]" aria-live="polite">0 de 0</strong></div>
-        <div class="mt-4 grid grid-cols-4 gap-2" role="group" aria-label="Elige el intervalo escuchado">
-          <button type="button" data-ear-answer="1" aria-label="Segunda menor" class="ear-answer rounded-lg border border-[var(--border)] control-surface px-2 py-3 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">2ª m</button>
-          <button type="button" data-ear-answer="2" aria-label="Segunda mayor" class="ear-answer rounded-lg border border-[var(--border)] control-surface px-2 py-3 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">2ª M</button>
-          <button type="button" data-ear-answer="3" aria-label="Tercera menor" class="ear-answer rounded-lg border border-[var(--border)] control-surface px-2 py-3 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">3ª m</button>
-          <button type="button" data-ear-answer="4" aria-label="Tercera mayor" class="ear-answer rounded-lg border border-[var(--border)] control-surface px-2 py-3 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">3ª M</button>
-          <button type="button" data-ear-answer="5" aria-label="Cuarta justa" class="ear-answer rounded-lg border border-[var(--border)] control-surface px-2 py-3 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">4ª J</button>
-          <button type="button" data-ear-answer="6" aria-label="Cuarta aumentada o quinta disminuida" class="ear-answer rounded-lg border border-[var(--border)] control-surface px-2 py-3 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">4ª A</button>
-          <button type="button" data-ear-answer="7" aria-label="Quinta justa" class="ear-answer rounded-lg border border-[var(--border)] control-surface px-2 py-3 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">5ª J</button>
-          <button type="button" data-ear-answer="12" aria-label="Octava justa" class="ear-answer rounded-lg border border-[var(--border)] control-surface px-2 py-3 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">8ª J</button>
-        </div>
-        <div class="mt-4 grid grid-cols-2 gap-2"><button type="button" id="ear-play" class="rounded-xl bg-neon px-3 py-3 text-xs font-bold text-ink transition hover:bg-white">▶ Escuchar</button><button type="button" id="ear-next" class="hidden rounded-xl border border-neon/30 px-3 py-3 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10">Otro reto →</button></div>
+        <div class="ear-choices" role="group" aria-label="Elige el intervalo escuchado">{earChoices.map(([value,label,short])=><button type="button" data-ear-answer={value} class="ear-answer"><strong>{short}</strong><span>{label}</span></button>)}</div>
         <p id="ear-feedback" class="mt-3 min-h-10 text-center text-[10px] leading-5 text-[var(--text-muted)]" aria-live="polite">Pulsa escuchar y elige la distancia entre las notas.</p>
+        <div class="challenge-actions"><button type="button" id="ear-play" class="rounded-xl bg-neon px-3 py-3 text-xs font-bold text-ink transition hover:bg-white">▶ Escuchar</button><button type="button" id="ear-next" class="hidden rounded-xl border border-neon/30 px-3 py-3 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10">Otro reto →</button></div>
       </article>
 
-      <article class="tool-card glow-hover surface rounded-3xl p-6 sm:p-7">
+      <article class="tool-card rhythm-card glow-hover surface rounded-3xl p-6 sm:p-7">
         <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">05 / Reto de ritmo</span><span class="text-2xl">♩</span></div>
         <h3 class="mt-5 text-2xl font-bold">Escucha el patrón.</h3>
         <p class="mt-2 min-h-12 text-xs leading-6 text-[var(--text-muted)]">Sigue el pulso grave y reconoce el ritmo de los golpes agudos en 4/4.</p>
         <label for="rhythm-tempo" class="mt-5 flex items-center justify-between text-[10px] uppercase tracking-wider text-[var(--text-muted)]"><span>Tempo</span><strong id="rhythm-tempo-label" class="text-[var(--accent)]">84 BPM</strong></label>
         <input id="rhythm-tempo" class="mt-3 w-full accent-[var(--accent)]" type="range" min="60" max="132" step="6" value="84" aria-label="Tempo del reto de ritmo" />
-        <div class="mt-5 grid grid-cols-2 gap-2" role="group" aria-label="Elige el patrón rítmico">
-          <button type="button" data-rhythm-answer="quarter" class="rhythm-answer min-h-14 rounded-xl border border-[var(--border)] control-surface px-3 py-2 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">Negras</button>
-          <button type="button" data-rhythm-answer="eighth" class="rhythm-answer min-h-14 rounded-xl border border-[var(--border)] control-surface px-3 py-2 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">Corcheas</button>
-          <button type="button" data-rhythm-answer="syncopated" class="rhythm-answer min-h-14 rounded-xl border border-[var(--border)] control-surface px-3 py-2 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">Síncopa</button>
-          <button type="button" data-rhythm-answer="rests" class="rhythm-answer min-h-14 rounded-xl border border-[var(--border)] control-surface px-3 py-2 text-xs font-bold transition hover:border-neon hover:text-[var(--accent)]">Con silencios</button>
-        </div>
-        <div class="mt-4 grid grid-cols-2 gap-2"><button type="button" id="rhythm-play" class="rounded-xl bg-neon px-3 py-3 text-xs font-bold text-ink transition hover:bg-white">▶ Escuchar ritmo</button><button type="button" id="rhythm-next" class="hidden rounded-xl border border-neon/30 px-3 py-3 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10">Nuevo ritmo →</button></div>
+        <div class="rhythm-choices" role="group" aria-label="Elige el patrón rítmico">{rhythmChoices.map(([id,label,icon,detail])=><button type="button" data-rhythm-answer={id} class="rhythm-answer"><svg viewBox="0 0 36 44" fill="currentColor" aria-hidden="true" set:html={rhythmIcon(icon)}/><strong>{label}</strong><small>{detail}</small></button>)}</div>
+        <div id="rhythm-pulse" class="rhythm-pulse" aria-label="Pulsos del compás">{[1,2,3,4].map(beat=><span>{beat}</span>)}</div>
         <p id="rhythm-feedback" class="mt-3 min-h-10 text-center text-[10px] leading-5 text-[var(--text-muted)]" aria-live="polite">Escucha las veces que necesites y luego elige una opción.</p>
         <p id="rhythm-score" class="text-center text-[9px] text-[var(--text-muted)]" aria-live="polite">Aciertos: 0 de 0</p>
+        <div class="challenge-actions"><button type="button" id="rhythm-play" class="rounded-xl bg-neon px-3 py-3 text-xs font-bold text-ink transition hover:bg-white">▶ Escuchar ritmo</button><button type="button" id="rhythm-next" class="hidden rounded-xl border border-neon/30 px-3 py-3 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10">Nuevo ritmo →</button></div>
       </article>
-      <article class="tool-card glow-hover surface rounded-3xl p-6 sm:p-7">
+      <article class="tool-card metronome-card glow-hover surface rounded-3xl p-6 sm:p-7">
         <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">06 / Metrónomo</span><span class="text-2xl">⏱</span></div>
         <h3 class="mt-5 text-2xl font-bold">Encuentra tu pulso.</h3>
         <p class="mt-2 min-h-12 text-xs leading-6 text-[var(--text-muted)]">Ajusta el tempo y el compás. El primer pulso de cada compás se marca con un acento.</p>
         <div class="mt-5 rounded-2xl border border-[var(--border)] bg-black/15 p-4">
           <div class="flex items-end justify-between gap-3"><label for="metro-bpm" class="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">Tempo</label><output id="metro-bpm-value" for="metro-bpm" class="font-display text-4xl font-bold text-[var(--accent)]">90 <small class="text-xs">BPM</small></output></div>
+          <div class="metro-dial-area"><div id="metro-dial" class="metro-dial" role="slider" tabindex="0" aria-label="Perilla de tempo, pasos de un BPM" aria-valuemin="30" aria-valuemax="240" aria-valuenow="90"><span class="metro-dial-pointer" aria-hidden="true"></span><strong id="metro-dial-value">90</strong><small>BPM</small></div><p>Arrastra o desliza · 1 BPM por paso<br/>También puedes usar las flechas del teclado.</p></div>
           <input id="metro-bpm" class="mt-3 w-full accent-[var(--accent)]" type="range" min="30" max="240" value="90" aria-label="Tempo del metrónomo en pulsos por minuto">
-          <div class="mt-3 flex justify-between gap-2"><button type="button" id="metro-minus" class="metro-adjust">−5</button><button type="button" id="metro-tap" class="metro-adjust">Tap tempo</button><button type="button" id="metro-plus" class="metro-adjust">+5</button></div>
+          <div class="mt-3 flex justify-between gap-2"><button type="button" id="metro-minus" class="metro-adjust">−1</button><button type="button" id="metro-tap" class="metro-adjust">Tap tempo</button><button type="button" id="metro-plus" class="metro-adjust">+1</button></div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3"><label class="metro-label">Compás<select id="metro-meter" class="metro-select"><option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/8</option></select></label><label class="metro-label">Timbre<select id="metro-tone" class="metro-select"><option value="wood">Madera</option><option value="digital">Digital</option><option value="bell">Campana</option></select></label></div>
+        <label class="metro-haptic"><input id="metro-haptic" type="checkbox" checked /> Vibrar al cambiar el tempo</label><small id="metro-haptic-info" class="metro-haptic-info"></small>
         <div id="metro-beats" class="mt-5 flex min-h-12 items-center justify-center gap-3" aria-label="Indicador de pulso"></div>
         <button type="button" id="metro-toggle" class="mt-3 w-full rounded-xl bg-neon px-4 py-3 text-xs font-bold text-ink transition hover:bg-white" aria-pressed="false">▶ Iniciar metrónomo</button>
       </article>
@@ -130,14 +145,48 @@ const chordColor = (name: string): string => {
     window.playPianoNote=(frequency)=>{const ctx=new AudioContext();if(ctx.state==='suspended')ctx.resume();const master=ctx.createGain();master.gain.setValueAtTime(.0001,ctx.currentTime);master.gain.exponentialRampToValueAtTime(.2,ctx.currentTime+.008);master.gain.setValueAtTime(.16,ctx.currentTime+1);master.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+2);master.connect(ctx.destination);[1,2,3,4,5].forEach((partial,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=frequency*partial;gain.gain.value=[1,.34,.16,.08,.035][i];osc.connect(gain).connect(master);osc.start();osc.stop(ctx.currentTime+2.05);});setTimeout(()=>ctx.close(),2300);};
     window.playPianoChord=(frequencies,arpeggio=false,onNote=()=>{})=>{const ctx=new AudioContext(),start=ctx.currentTime,gap=arpeggio ? .24 : .035,duration=arpeggio ? 1.8 : 2.2;frequencies.forEach((frequency,index)=>{const onset=start+index*gap;setTimeout(()=>onNote(index),index*gap*1000);[1,2,3,4,5].forEach((partial,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=frequency*partial;gain.gain.setValueAtTime(.0001,onset);gain.gain.exponentialRampToValueAtTime([.22,.075,.04,.022,.012][i],onset+.01);gain.gain.exponentialRampToValueAtTime(.0001,onset+duration);osc.connect(gain).connect(ctx.destination);osc.start(onset);osc.stop(onset+duration+.05);});});setTimeout(()=>ctx.close(),(duration+frequencies.length*gap+.2)*1000);};
     const panel=document.querySelector('#solfege-piano'), reveal=document.querySelector('#solfege-chromatic-toggle'), spelling=document.querySelector('#solfege-notation-toggle');
-    let flats=false;
-    const drawPiano=()=>{ if(!panel)return; const names=flats?flatNames:sharpNames; panel.innerHTML=names.map((name,i)=>`<button type="button" class="piano-key ${[1,3,6,8,10].includes(i)?'is-black':''} ${[0,2,4,5,7,9,11].includes(i)?'is-scale-note':''}" data-pitch="${i}" aria-label="${name}">${name}</button>`).join(''); panel.querySelectorAll('.piano-key').forEach(key=>key.addEventListener('click',()=>{window.playPianoNote(261.63*Math.pow(2,Number(key.dataset.pitch)/12));document.querySelector('#solfege-hint').textContent=`${names[Number(key.dataset.pitch)]} · piano`;})); };
-    reveal?.addEventListener('click',()=>{const active=reveal.getAttribute('aria-pressed')!=='true';reveal.setAttribute('aria-pressed',String(active));panel?.classList.toggle('hidden',!active);spelling.hidden=!active;reveal.textContent=active?'− Ocultar teclas con alteraciones':'＋ Ver teclas con alteraciones';});
-    spelling?.addEventListener('click',()=>{flats=!flats;spelling.setAttribute('aria-pressed',String(flats));spelling.textContent=flats?'Mostrar sostenidos ♯':'Mostrar bemoles ♭';drawPiano();});
-    const colors=['#63b8ff','#ffad66','#c995ff'];
-    document.querySelectorAll('.tool-card h3').forEach((title,index)=>{const words=title.textContent.trim().split(/\s+/);if(words.length<2)return;title.textContent='';title.classList.add('tool-typewriter');words.forEach((word,i)=>{const part=document.createElement('span');part.textContent=word;part.className=i===1?'tool-title-accent':'';if(i===1)part.style.setProperty('--title-accent',colors[index%colors.length]);title.append(part);if(i<words.length-1)title.append(' ');});});
-    const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('is-typing');observer.unobserve(entry.target);}}),{threshold:.45});
-    document.querySelectorAll('.tool-typewriter').forEach(title=>observer.observe(title));
+    const rootSelect=document.querySelector('#solfege-root'),scaleSelect=document.querySelector('#solfege-scale'),noteGrid=document.querySelector('#solfege-notes'),degreeToggle=document.querySelector('#solfege-degrees'),playScale=document.querySelector('#solfege-play');
+    const patterns={
+      major:{steps:[0,2,4,5,7,9,11],degrees:[1,2,3,4,5,6,7],labels:['I · 1','II · 2M','III · 3M','IV · 4J','V · 5J','VI · 6M','VII · 7M']},
+      minor:{steps:[0,2,3,5,7,8,10],degrees:[1,2,3,4,5,6,7],labels:['I · 1','II · 2M','♭III · 3m','IV · 4J','V · 5J','♭VI · 6m','♭VII · 7m']},
+      harmonic:{steps:[0,2,3,5,7,8,11],degrees:[1,2,3,4,5,6,7],labels:['I · 1','II · 2M','♭III · 3m','IV · 4J','V · 5J','♭VI · 6m','VII · 7M']},
+      melodic:{steps:[0,2,3,5,7,9,11],degrees:[1,2,3,4,5,6,7],labels:['I · 1','II · 2M','♭III · 3m','IV · 4J','V · 5J','VI · 6M','VII · 7M']},
+      'major-pent':{steps:[0,2,4,7,9],degrees:[1,2,3,5,6],labels:['I · 1','II · 2M','III · 3M','V · 5J','VI · 6M']},
+      'minor-pent':{steps:[0,3,5,7,10],degrees:[1,3,4,5,7],labels:['I · 1','♭III · 3m','IV · 4J','V · 5J','♭VII · 7m']},
+      blues:{steps:[0,3,5,6,7,10],degrees:[1,3,4,4,5,7],labels:['I · 1','♭III · 3m','IV · 4J','♯IV · 4A','V · 5J','♭VII · 7m']}
+    };
+    const letterNames=['C','D','E','F','G','A','B'],naturalPitches=[0,2,4,5,7,9,11],spanish=['Do','Re','Mi','Fa','Sol','La','Si'];
+    const sharpRoots=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],flatRoots=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+    let flats=false,showDegrees=false,scaleNotes=[],sequenceTimers=[];
+    const stopScale=()=>{sequenceTimers.forEach(clearTimeout);sequenceTimers=[];noteGrid.querySelectorAll('.is-sounding').forEach(button=>button.classList.remove('is-sounding'));};
+    const drawPiano=()=>{const root=Number(rootSelect.value),pitches=scaleNotes.map(note=>note.pitch),names=flats?flatNames:sharpNames;panel.innerHTML=names.map((name,i)=>`<button type="button" class="piano-key ${[1,3,6,8,10].includes(i)?'is-black':''} ${pitches.includes(i)?'is-scale-note':''}" data-pitch="${i}" aria-label="${name}">${name}</button>`).join('');panel.querySelectorAll('.piano-key').forEach(key=>key.addEventListener('click',()=>{const pitch=Number(key.dataset.pitch);window.playPianoNote(261.625565*Math.pow(2,(root+(pitch-root+12)%12)/12));document.querySelector('#solfege-hint').textContent=`${names[pitch]} · piano`;}));};
+    const soundNote=index=>{const note=scaleNotes[index];if(!note)return;window.playPianoNote?.(261.625565*Math.pow(2,note.offset/12));const button=noteGrid.children[index];button?.classList.add('is-sounding');sequenceTimers.push(setTimeout(()=>button?.classList.remove('is-sounding'),400));document.querySelector('#solfege-hint').textContent=`${note.american} · ${note.name} · ${note.interval}`;};
+    const renderScale=()=>{stopScale();const root=Number(rootSelect.value),pattern=patterns[scaleSelect.value],rootName=(flats?flatRoots:sharpRoots)[root],rootLetter=letterNames.indexOf(rootName[0]);
+      scaleNotes=[...pattern.steps,12].map((step,index)=>{const octave=index===pattern.steps.length,degree=octave?1:pattern.degrees[index],letter=(rootLetter+degree-1)%7,pitch=(root+step)%12,delta=(pitch-naturalPitches[letter]+18)%12-6,accidental=delta>0?'♯'.repeat(delta):'♭'.repeat(-delta);return {offset:root+step,pitch,american:letterNames[letter]+accidental,name:spanish[letter]+accidental,interval:octave?'VIII · 8J':pattern.labels[index]};});
+      noteGrid.innerHTML=scaleNotes.map((note,i)=>`<button type="button" class="solfege-note" data-note="${i}" aria-label="${note.american}, ${note.name}, ${note.interval}"><strong>${note.american}</strong><span>${note.name}${i===scaleNotes.length-1?' ↑':''}</span>${showDegrees?`<small>${note.interval}</small>`:''}</button>`).join('');
+      rootSelect.querySelectorAll('option').forEach((option,i)=>option.textContent=(flats?flatRoots:sharpRoots)[i]);
+      document.querySelector('#solfege-hint').textContent=`${rootName} · ${scaleSelect.selectedOptions[0].textContent} · pulsa una nota para escucharla.`;drawPiano();
+    };
+    noteGrid.addEventListener('click',event=>{const button=event.target.closest('[data-note]');if(button){stopScale();soundNote(Number(button.dataset.note));}});
+    rootSelect.addEventListener('change',renderScale);scaleSelect.addEventListener('change',renderScale);
+    degreeToggle.addEventListener('click',()=>{showDegrees=!showDegrees;degreeToggle.setAttribute('aria-pressed',String(showDegrees));degreeToggle.textContent=showDegrees?'Ocultar grados e intervalos':'Mostrar grados e intervalos';renderScale();});
+    playScale.addEventListener('click',()=>{stopScale();scaleNotes.forEach((_,i)=>sequenceTimers.push(setTimeout(()=>soundNote(i),i*570)));});
+    reveal?.addEventListener('click',()=>{const active=reveal.getAttribute('aria-pressed')!=='true';reveal.setAttribute('aria-pressed',String(active));panel?.classList.toggle('hidden',!active);reveal.textContent=active?'− Ocultar piano':'＋ Ver piano cromático';});
+    spelling.hidden=false;
+    spelling.addEventListener('click',()=>{flats=!flats;spelling.setAttribute('aria-pressed',String(flats));spelling.textContent=flats?'Usar sostenidos ♯':'Usar bemoles ♭';renderScale();});
+    addEventListener('pagehide',stopScale);
+    renderScale();
+  })();
+</script>
+<script is:inline>
+  (()=>{
+    const titles=[...document.querySelectorAll('#herramientas .tool-card h3')];
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const reveal=title=>{if(title.dataset.revealed)return;title.dataset.revealed='true';if(!reduced.matches)title.classList.add('is-typing');};
+    titles.forEach((title,index)=>{const words=title.textContent.trim().split(/\s+/);title.classList.add('tool-typewriter');title.replaceChildren();words.forEach((word,i)=>{const part=document.createElement('span');part.textContent=word;if(i===1){part.className='tool-title-accent';part.style.setProperty('--title-accent',['#63b8ff','#ffad66','#c995ff'][index%3]);}title.append(part);if(i<words.length-1)title.append(' ');});title.addEventListener('animationend',event=>{if(event.animationName==='tool-type')title.classList.remove('is-typing');});});
+    if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){const title=entry.target.querySelector('h3');if(title)reveal(title);observer.unobserve(entry.target);}}),{threshold:0,rootMargin:'0px 0px 40px 0px'});titles.forEach(title=>observer.observe(title.closest('.tool-card')));}
+    else titles.forEach(reveal);
+    requestAnimationFrame(()=>titles.forEach(title=>{const box=title.getBoundingClientRect();if(box.top<innerHeight&&box.bottom>0)reveal(title);}));
   })();
 </script>
 <script is:inline>
@@ -150,6 +199,19 @@ const chordColor = (name: string): string => {
     if (!bpm || !toggle || !meter || !tone || !beats) return;
     let context, timer = 0, beat = 0, tapTimes = [];
     const updateBpm = () => { document.querySelector('#metro-bpm-value').innerHTML = `${bpm.value} <small class="text-xs">BPM</small>`; };
+    const dial=document.querySelector('#metro-dial'),dialValue=document.querySelector('#metro-dial-value'),haptic=document.querySelector('#metro-haptic');
+    let lastVibration=0;
+    const syncDial=()=>{dial.setAttribute('aria-valuenow',bpm.value);dial.setAttribute('aria-valuetext',`${bpm.value} BPM`);dialValue.textContent=bpm.value;dial.style.setProperty('--dial-angle',`${-135+(Number(bpm.value)-30)/210*270}deg`);};
+    const setTempo=value=>{const next=Math.max(30,Math.min(240,Math.round(value)));if(next===Number(bpm.value))return;bpm.value=next;bpm.dispatchEvent(new Event('input'));};
+    let drag=null;
+    dial.addEventListener('pointerdown',event=>{if(event.button!==0)return;drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:Number(bpm.value)};dial.setPointerCapture(event.pointerId);dial.focus({preventScroll:true});});
+    dial.addEventListener('pointermove',event=>{if(drag&&event.pointerId===drag.id)setTempo(drag.start+(drag.y-event.clientY+event.clientX-drag.x)/3);});
+    const endDrag=()=>{drag=null;};dial.addEventListener('pointerup',endDrag);dial.addEventListener('pointercancel',endDrag);dial.addEventListener('lostpointercapture',endDrag);
+    dial.addEventListener('keydown',event=>{const changes={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10};if(event.key in changes){event.preventDefault();setTempo(Number(bpm.value)+changes[event.key]);}else if(event.key==='Home'||event.key==='End'){event.preventDefault();setTempo(event.key==='Home'?30:240);}});
+    dial.addEventListener('wheel',event=>{if(document.activeElement!==dial)return;event.preventDefault();setTempo(Number(bpm.value)+(event.deltaY<0?1:-1));},{passive:false});
+    const supported=typeof navigator.vibrate==='function';if(!supported){haptic.checked=false;haptic.disabled=true;document.querySelector('#metro-haptic-info').textContent='Este navegador no permite vibración.';}
+    bpm.addEventListener('input',()=>{syncDial();const now=performance.now();if(supported&&haptic.checked&&matchMedia('(pointer:coarse), (max-width:1024px)').matches&&now-lastVibration>65){lastVibration=now;try{navigator.vibrate(12);}catch{}}});
+    syncDial();
     const drawBeats = () => { beats.innerHTML = Array.from({length:Number(meter.value)},(_,i)=>`<span class="metro-beat ${i===beat?'is-current':''} ${i===0?'is-accent':''}" aria-hidden="true"></span>`).join(''); };
     const tick = () => {
       const now = context.currentTime;
@@ -164,8 +226,8 @@ const chordColor = (name: string): string => {
     const start = async () => { context ||= new AudioContext(); if(context.state==='suspended') await context.resume(); beat=0; tick(); timer=window.setInterval(tick,60000/Number(bpm.value)); toggle.textContent='■ Detener metrónomo'; toggle.setAttribute('aria-pressed','true'); };
     const stop = () => { clearInterval(timer); timer=0; beat=0; toggle.textContent='▶ Iniciar metrónomo'; toggle.setAttribute('aria-pressed','false'); drawBeats(); };
     bpm.addEventListener('input',()=>{updateBpm();if(timer){clearInterval(timer);timer=window.setInterval(tick,60000/Number(bpm.value));}});
-    document.querySelector('#metro-minus').addEventListener('click',()=>{bpm.value=Math.max(30,Number(bpm.value)-5);bpm.dispatchEvent(new Event('input'));});
-    document.querySelector('#metro-plus').addEventListener('click',()=>{bpm.value=Math.min(240,Number(bpm.value)+5);bpm.dispatchEvent(new Event('input'));});
+    document.querySelector('#metro-minus').addEventListener('click',()=>{bpm.value=Math.max(30,Number(bpm.value)-1);bpm.dispatchEvent(new Event('input'));});
+    document.querySelector('#metro-plus').addEventListener('click',()=>{bpm.value=Math.min(240,Number(bpm.value)+1);bpm.dispatchEvent(new Event('input'));});
     document.querySelector('#metro-tap').addEventListener('click',()=>{const now=Date.now();tapTimes=[...tapTimes.filter(t=>now-t<2500),now].slice(-5);if(tapTimes.length>1){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]);bpm.value=Math.max(30,Math.min(240,Math.round(60000/(gaps.reduce((a,b)=>a+b,0)/gaps.length))));bpm.dispatchEvent(new Event('input'));}});
     meter.addEventListener('change',()=>{beat=0;drawBeats();if(timer){clearInterval(timer);timer=window.setInterval(tick,60000/Number(bpm.value));}});
     toggle.addEventListener('click',()=>timer?stop():start()); drawBeats(); updateBpm();
@@ -181,10 +243,6 @@ const chordColor = (name: string): string => {
     catch { document.querySelector('#tuner-status').textContent='No se pudo acceder al micrófono'; }
   });
   function detectPitch(){ if(!stream)return; analyser.getFloatTimeDomainData(micBuffer); let rms=Math.sqrt(micBuffer.reduce((sum,v)=>sum+v*v,0)/micBuffer.length); if(rms>.012){let best=-1,score=0; for(let lag=35;lag<micBuffer.length/2;lag++){let s=0;for(let i=0;i<micBuffer.length/2;i++)s+=micBuffer[i]*micBuffer[i+lag];if(s>score){score=s;best=lag;}} if(best>0){let hz=audioContext.sampleRate/best;let midi=Math.round(69+12*Math.log2(hz/440));let target=440*Math.pow(2,(midi-69)/12);let cents=Math.round(1200*Math.log2(hz/target));let name=noteNames[(midi%12+12)%12];document.querySelector('#tuner-note').textContent=name;document.querySelector('#tuner-cents').textContent=`${cents>0?'+':''}${cents} cents`;document.querySelector('#tuner-status').textContent=cents===0?'Afinada':cents<0?'Sube la afinación':'Baja la afinación';document.querySelector('#tuner-needle').style.transform=`translateX(${Math.max(-45,Math.min(45,cents*1.5))}px)`;}} requestAnimationFrame(detectPitch); }
-  const solfegeFreq=[261.63,293.66,329.63,349.23,392,440,493.88,523.25];
-  function playSolfege(index){if(!window.AudioContext)return;window.playPianoNote?.(solfegeFreq[index]);document.querySelector('#solfege-hint').textContent=`${['Do','Re','Mi','Fa','Sol','La','Si','Do’'][index]} · piano`;}
-  document.querySelectorAll('.solfege-note').forEach(button=>button.addEventListener('click',()=>playSolfege(Number(button.dataset.note))));
-  document.querySelector('#solfege-play')?.addEventListener('click',()=>{[0,1,2,3,4,5,6,7].forEach((n,i)=>setTimeout(()=>playSolfege(n),i*570));});
 </script>
 
 <style is:global>
@@ -252,11 +310,28 @@ const chordColor = (name: string): string => {
   .chord-detail-dialog.is-light .chord-board-muted,.chord-detail-dialog.is-light .chord-board-fret { fill:#4b6356; }
   .chord-detail-dialog.is-light .chord-board-string { fill:#4b6356; }
   .chord-detail-dialog.is-light .chord-dialog-tab div { color:#0b1f14; }
-  .tool-card h3 { font-family:'Anonymous Pro',monospace; }
+  .solfege-selectors { display:grid; grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr); gap:.75rem; margin-top:1.25rem; }
+  .solfege-selectors label { display:grid; gap:.4rem; color:var(--text-muted); font-size:.65rem; font-weight:700; }
+  .solfege-selectors select { min-width:0; width:100%; font-size:.8rem; }
+  .solfege-notes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.6rem; margin-top:1rem; }
+  .solfege-note { min-width:0; min-height:6rem; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:.35rem; padding:.75rem .25rem; border:1px solid var(--border); border-radius:1rem; color:var(--text-primary); background:var(--control-surface); transition:transform .2s,background .2s,box-shadow .2s; }
+  .solfege-note strong { font:700 clamp(1.3rem,3vw,1.8rem) 'Kode Mono',monospace; }
+  .solfege-note span { font-size:.75rem; color:var(--text-muted); }
+  .solfege-note small { font-size:.58rem; font-weight:700; color:var(--accent); text-align:center; }
+  .solfege-note:hover,.solfege-note.is-sounding { transform:translateY(-3px); border-color:var(--accent); background:var(--control-hover); box-shadow:0 0 18px rgb(22 219 101 / .2); }
+  .solfege-note:focus-visible,.chord-root-tabs button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .chord-root-tabs { display:flex; flex-wrap:wrap; gap:.55rem; margin-top:1.25rem; }
+  .chord-root-tabs button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem; min-width:3.8rem; min-height:3.5rem; padding:.5rem .8rem; border:1px solid var(--border); border-radius:.8rem; background:var(--control-surface); color:var(--text-primary); transition:background .2s,box-shadow .2s; }
+  .chord-root-tabs strong { font:700 1.1rem 'Kode Mono',monospace; }
+  .chord-root-tabs small { font-size:.65rem; color:var(--text-muted); }
+  .chord-root-tabs button[aria-pressed='true'] { border-color:var(--chord-color,var(--accent)); background:color-mix(in srgb,var(--chord-color,var(--accent)) 16%,var(--surface)); box-shadow:0 0 0 1px var(--chord-color,var(--accent)); }
+  #chord-cheatsheet-list .chord-cheatsheet-card[hidden] { display:none!important; }
+  @media(max-width:640px){.chord-cheatsheet-list{grid-template-columns:minmax(0,1fr)!important}.solfege-selectors{grid-template-columns:minmax(0,1fr)}.solfege-notes{gap:.45rem}.solfege-note{min-height:5.5rem}.chord-root-tabs{gap:.4rem}.chord-root-tabs button{flex:1 0 18%;min-width:2.8rem;padding:.45rem}.chord-root-tabs small{font-size:.6rem}}
+  .tool-card h3 { font-family:'Kode Mono',monospace; font-size:clamp(1.85rem,3vw,2.4rem); line-height:1.2; overflow-wrap:anywhere; padding:.5rem .65rem; border-left:3px solid var(--activity-color,var(--accent)); border-radius:0 .7rem .7rem 0; background:linear-gradient(90deg,color-mix(in srgb,var(--activity-color,var(--accent)) 10%,transparent),transparent); box-shadow:-4px 5px 18px rgb(0 0 0 / .16); text-shadow:0 2px 12px color-mix(in srgb,var(--activity-color,var(--accent)) 22%,transparent); }
   .tool-title-accent { color:var(--title-accent,#63b8ff); text-shadow:0 0 16px color-mix(in srgb,var(--title-accent,#63b8ff) 32%,transparent); }
-  .tool-typewriter { clip-path:inset(0 100% 0 0); width:max-content; max-width:100%; }
+  .tool-typewriter { clip-path:none; width:max-content; max-width:100%; }
   .tool-typewriter.is-typing { animation:tool-type .9s steps(24,end) both; }
-  @keyframes tool-type { to { clip-path:inset(0 0 0 0); } }
+  @keyframes tool-type { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
   .music-control { min-height:2.6rem; border:1px solid color-mix(in srgb,var(--accent) 55%,transparent); border-radius:.85rem; background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--surface)),var(--surface)); padding:.6rem .9rem; color:var(--text-primary); font:700 .72rem 'Space Mono',monospace; box-shadow:0 4px 16px rgb(0 0 0 / .12); transition:transform .2s,border-color .2s,box-shadow .2s,background .2s; }
   .music-control:hover,.music-control[aria-pressed='true'] { transform:translateY(-2px); border-color:var(--accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 20%,transparent),0 8px 22px color-mix(in srgb,var(--accent) 22%,transparent); }
   .solfege-piano { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:3px; padding:.55rem; border:1px solid var(--border); border-radius:.8rem; background:var(--surface); }
@@ -280,7 +355,7 @@ const chordColor = (name: string): string => {
   @media(max-width:370px){.chord-dialog-audio{grid-template-columns:1fr}#chord-dialog-notes{grid-template-columns:1fr}}
   .chord-cheatsheet-panel { overflow:visible; }
   .chord-cheatsheet-panel::before { display:none; }
-  .chord-cheatsheet-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+  .chord-cheatsheet-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
   #chord-cheatsheet-list { overflow: visible; }
   .chord-cheatsheet-card { position:relative; z-index:0; border-color:color-mix(in srgb,var(--chord-color,#72ff9b) 48%,transparent); background:#030504!important; box-shadow:inset 0 1px rgb(255 255 255 / .025),0 8px 20px rgb(0 0 0 / .28); transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s,border-color .32s,opacity .24s,filter .24s; transform-origin:center; }
   .chord-cheatsheet-card b { color:var(--chord-color,#72ff9b); }
@@ -319,6 +394,7 @@ const chordColor = (name: string): string => {
     const dialog=document.querySelector('#chord-detail-dialog'), title=document.querySelector('#chord-dialog-title'), tab=document.querySelector('#chord-dialog-tab'), notes=document.querySelector('#chord-dialog-notes');
     const pitchNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'], pitchMap={C:0,'C♯':1,D:2,'D♯':3,E:4,F:5,'F♯':6,G:7,'G♯':8,A:9,'A♯':10,B:11}; let activeChordIndex=0;
     const openChord=card=>{const name=card.querySelector('b')?.textContent?.trim()||'Acorde', frets=[...card.querySelectorAll('.chord-fret-cell')].map(el=>el.textContent.trim()), rootMatch=name.match(/^[A-G](?:♯|♭)?/), rootName=rootMatch?.[0]||'C', root=pitchMap[rootName]??pitchMap[({ 'D♭':'C♯','E♭':'D♯','G♭':'F♯','A♭':'G♯','B♭':'A♯'})[rootName]]??0, suffix=name.slice(rootName.length), formulas=suffix.includes('maj')?[['1','1'],['3','3'],['5','5'],['7','7'],['9','9']]:suffix.includes('m')?[['1','1'],['♭3','3'],['5','5'],['♭7','7'],['9','9']]:[['1','1'],['3','3'],['5','5'],['♭7','7'],['9','9']], semis={'1':0,'3':4,'♭3':3,'5':7,'7':11,'♭7':10,'9':14}, midi=[40,45,50,55,59,64];
+      const zen=document.querySelector('.is-tool-zen');if(zen&&!zen.contains(dialog))zen.append(dialog);
       const cardAccent=getComputedStyle(card).getPropertyValue('--chord-color').trim()||'#16db65';dialog.style.setProperty('--chord-card-color',cardAccent);dialog.style.setProperty('--chord-accent',cardAccent);
       const active=frets.map((f,i)=>({string:6-i,fret:Number(f),midi:midi[i]+Number(f)})).filter(n=>Number.isFinite(n.fret)); title.textContent=name; tab.innerHTML=frets.map((f,i)=>`<div><small>${6-i}ª</small><b>${f}</b></div>`).join(''); notes.innerHTML=active.map(n=>{const pc=((n.midi%12)+12)%12, interval=(pc-root+12)%12, labels={0:'Tónica · 1',1:'2ª menor',2:'2ª mayor',3:'3ª menor',4:'3ª mayor',5:'4ª justa',6:'4ª aumentada / 5ª disminuida',7:'5ª justa',8:'6ª menor',9:'6ª mayor',10:'7ª menor',11:'7ª mayor'};return `<li><strong>${pitchNames[pc]}</strong><span>Cuerda ${n.string} · traste ${n.fret} · ${labels[interval]}</span></li>`}).join(''); dialog.showModal(); dialog.dataset.frequencies=active.map(n=>440*Math.pow(2,(n.midi-69)/12)).join(','); };
     const activateCard=event=>{const card=event.target.closest('.chord-cheatsheet-card');if(!card)return;activeChordIndex=[...chordList.querySelectorAll('.chord-cheatsheet-card')].indexOf(card);dialog.classList.toggle('is-light',document.documentElement.dataset.theme==='light');dialogThemeButton.textContent=dialog.classList.contains('is-light')?'☾':'☀';openChord(card);};
@@ -340,7 +416,7 @@ const chordColor = (name: string): string => {
     const flashChordNote=index=>{const rows=[...notes.querySelectorAll('li')],row=rows[index];if(!row)return;const string=Number(row.dataset.string),cell=tab.children[6-string],dot=dialog.querySelector(`.chord-fret-dot[data-string="${string}"]`);[row,cell,dot,title].forEach(el=>{if(!el)return;el.classList.remove('is-playing');void el.offsetWidth;el.classList.add('is-playing');setTimeout(()=>el.classList.remove('is-playing'),480);});};
     document.querySelector('#chord-dialog-play')?.addEventListener('click',()=>window.playPianoChord?.(currentFrequencies(),false,flashChordNote));
     document.querySelector('#chord-dialog-arpeggio')?.addEventListener('click',()=>window.playPianoChord?.(currentFrequencies(),true,flashChordNote));
-    const moveChord=direction=>{const cards=[...chordList.querySelectorAll('.chord-cheatsheet-card')];if(cards.length){activeChordIndex=(activeChordIndex+direction+cards.length)%cards.length;dialog.close();openChord(cards[activeChordIndex]);}};
+    const moveChord=direction=>{const all=[...chordList.querySelectorAll('.chord-cheatsheet-card')],cards=all.filter(card=>!card.hidden);if(cards.length){const current=all[activeChordIndex],next=cards[(cards.indexOf(current)+direction+cards.length)%cards.length];activeChordIndex=all.indexOf(next);openChord(next);}};
     document.querySelector('#chord-dialog-prev')?.addEventListener('click',()=>moveChord(-1));
     document.querySelector('#chord-dialog-next')?.addEventListener('click',()=>moveChord(1));
     dialog?.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();moveChord(event.key==='ArrowLeft'?-1:1);}});
@@ -355,19 +431,19 @@ const chordColor = (name: string): string => {
     new MutationObserver(()=>{title.classList.remove('swap');void title.offsetWidth;title.classList.add('swap');}).observe(title,{childList:true,characterData:true,subtree:true});
     const toggle = document.querySelector('#chord-extension-toggle');
     const list = document.querySelector('#chord-cheatsheet-list');
-    const noteFilter=document.querySelector('#chord-note-filter');
-    const applyChordNoteFilter=()=>{const selected=noteFilter?.value||'all',rootColors={A:'#ff7800',B:'#f04458',C:'#16db65'};[...list.querySelectorAll('.chord-cheatsheet-card')].forEach(card=>{const root=card.querySelector('b')?.textContent?.trim().match(/^[A-G](?:♯|♭)?/)?.[0]||'C',matches=selected==='all'||root===selected;if(rootColors[root])card.style.setProperty('--chord-color',rootColors[root]);card.classList.toggle('is-note-muted',selected!=='all'&&!matches);card.classList.toggle('is-note-focus',selected!=='all'&&matches);});};
-    noteFilter?.addEventListener('change',applyChordNoteFilter);
+    let selectedChordRoot='all';
+    const applyChordNoteFilter=()=>{const rootColors={A:'#ff7800',B:'#f04458',C:'#16db65'};[...list.querySelectorAll('.chord-cheatsheet-card')].forEach(card=>{const root=card.querySelector('b')?.textContent?.trim().match(/^[A-G](?:♯|♭)?/)?.[0]||'C';if(rootColors[root])card.style.setProperty('--chord-color',rootColors[root]);card.hidden=selectedChordRoot!=='all'&&root!==selectedChordRoot;});document.querySelectorAll('[data-chord-root]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.chordRoot===selectedChordRoot)));};
+    document.querySelectorAll('[data-chord-root]').forEach(button=>button.addEventListener('click',()=>{selectedChordRoot=button.dataset.chordRoot;applyChordNoteFilter();}));
     applyChordNoteFilter();
     if (!toggle || !list) return;
     const originalCards = list.innerHTML;
-    const naturalRoots = [{note:'C',fret:3},{note:'D',fret:5},{note:'E',fret:7},{note:'F',fret:8},{note:'G',fret:10},{note:'A',fret:12},{note:'B',fret:2}];
+    const naturalRoots = [{note:'A',fret:12},{note:'B',fret:2},{note:'C',fret:3},{note:'D',fret:5},{note:'E',fret:7},{note:'F',fret:8},{note:'G',fret:10}];
     const ninths = naturalRoots.flatMap(({note,fret}) => {
       const make = (suffix, offsets) => { const frets=['x',String(fret),String(fret+offsets[0]),String(fret+offsets[1]),String(fret+offsets[2]),String(fret+offsets[3])]; return [`${note}${suffix}`,'5.ª cuerda',frets.join(' '),frets]; };
       return [make('maj9',[-1,1,0,0]),make('m9',[-2,0,0,0]),make('9',[-1,0,0,0])];
     });
     const renderNinths = () => {
-      list.innerHTML = ninths.map(([name, root, shape, frets]) => `<div class="chord-cheatsheet-card rounded-xl border border-[var(--border)] bg-black/15 p-3" style="--chord-color:${({C:'#72ff9b','C♯':'#c4ff6b',D:'#ffcc66','D♯':'#ff8f70',E:'#ff6f91',F:'#d78cff','F♯':'#8f9dff',G:'#6edbff','G♯':'#63f0d1',A:'#b2f078','A♯':'#ffd166',B:'#ff9fbd'})[name.replace(/m?9$/,'')]||'#72ff9b'}"><div class="flex items-center justify-between"><b class="text-lg">${name}</b><span class="chord-root-label">${root}</span></div><div class="mt-2 flex gap-1">${frets.map(fret => `<span class="chord-fret-cell grid place-items-center rounded control-surface font-mono">${fret}</span>`).join('')}</div><p class="mt-1 font-mono text-[8px] text-[var(--text-muted)]">${shape}</p></div>`).join('');
+      list.innerHTML = ninths.map(([name, root, shape, frets]) => `<div role="button" tabindex="0" aria-label="Ver detalles de ${name}" class="chord-cheatsheet-card rounded-xl border border-[var(--border)] bg-black/15 p-3" style="--chord-color:${({C:'#72ff9b','C♯':'#c4ff6b',D:'#ffcc66','D♯':'#ff8f70',E:'#ff6f91',F:'#d78cff','F♯':'#8f9dff',G:'#6edbff','G♯':'#63f0d1',A:'#b2f078','A♯':'#ffd166',B:'#ff9fbd'})[name.match(/^[A-G](?:♯|♭)?/)?.[0]]||'#72ff9b'}"><div class="flex items-center justify-between"><b class="text-lg">${name}</b><span class="chord-root-label">${root}</span></div><div class="mt-2 flex gap-1">${frets.map(fret => `<span class="chord-fret-cell grid place-items-center rounded control-surface font-mono">${fret}</span>`).join('')}</div><p class="mt-1 font-mono text-[8px] text-[var(--text-muted)]">${shape}</p></div>`).join('');
     };
     toggle.addEventListener('click', () => {
       const showNinths = toggle.getAttribute('aria-pressed') !== 'true';
@@ -383,129 +459,153 @@ const chordColor = (name: string): string => {
 </script>
 
 <script is:inline>
-  (() => {
-    const AudioEngine = window.AudioContext;
-    if (!AudioEngine) return;
-
-    const intervals = [
-      { semitones: 1, name: 'segunda menor' }, { semitones: 2, name: 'segunda mayor' },
-      { semitones: 3, name: 'tercera menor' }, { semitones: 4, name: 'tercera mayor' },
-      { semitones: 5, name: 'cuarta justa' }, { semitones: 6, name: 'cuarta aumentada' },
-      { semitones: 7, name: 'quinta justa' }, { semitones: 12, name: 'octava justa' },
-    ];
-    let earContext;
-    let currentInterval = null;
-    let earAttempts = 0;
-    let earCorrect = 0;
-    const earFeedback = document.querySelector('#ear-feedback');
-    const earAnswers = [...document.querySelectorAll('.ear-answer')];
-    const earNext = document.querySelector('#ear-next');
-    const earScore = document.querySelector('#ear-score');
-
-    const playTone = (context, frequency, start, duration, volume, wave = 'sine') => {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = wave;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.02);
-    };
-
-    const newInterval = () => {
-      currentInterval = intervals[Math.floor(Math.random() * intervals.length)];
-      earFeedback.textContent = 'Pulsa escuchar y elige la distancia entre las notas.';
-      earNext.classList.add('hidden');
-      earAnswers.forEach((button) => {
-        button.disabled = false;
-        button.classList.remove('border-neon', 'text-[var(--accent)]', 'border-red-500', 'text-red-400');
-      });
-    };
-
-    const playInterval = async () => {
-      earContext ??= new AudioEngine();
-      await earContext.resume();
-      const baseMidi = 60 + Math.floor(Math.random() * 13);
-      const start = earContext.currentTime + 0.08;
-      const first = 440 * 2 ** ((baseMidi - 69) / 12);
-      const second = first * 2 ** (currentInterval.semitones / 12);
-      playTone(earContext, first, start, 0.42, 0.18);
-      playTone(earContext, second, start + 0.62, 0.5, 0.18);
-    };
-
-    document.querySelector('#ear-play')?.addEventListener('click', playInterval);
-    earNext?.addEventListener('click', newInterval);
-    earAnswers.forEach((button) => button.addEventListener('click', () => {
-      if (!currentInterval || button.disabled) return;
-      earAttempts += 1;
-      const correct = Number(button.dataset.earAnswer) === currentInterval.semitones;
-      if (correct) earCorrect += 1;
-      earScore.textContent = `${earCorrect} de ${earAttempts}`;
-      earFeedback.textContent = correct
-        ? `¡Correcto! Escuchaste una ${currentInterval.name} (${currentInterval.semitones} semitonos).`
-        : `Era una ${currentInterval.name} (${currentInterval.semitones} semitonos). Escúchala otra vez y prueba el siguiente.`;
-      button.classList.add(correct ? 'border-neon' : 'border-red-500', correct ? 'text-[var(--accent)]' : 'text-red-400');
-      earAnswers.forEach((answer) => { answer.disabled = true; });
-      earNext.classList.remove('hidden');
-    }));
+  (()=>{
+    const AudioEngine=window.AudioContext||window.webkitAudioContext;
+    const intervals=[{semitones:0,name:'unísono'},{semitones:1,name:'segunda menor'},{semitones:2,name:'segunda mayor'},{semitones:3,name:'tercera menor'},{semitones:4,name:'tercera mayor'},{semitones:5,name:'cuarta justa'},{semitones:6,name:'tritono'},{semitones:7,name:'quinta justa'},{semitones:8,name:'sexta menor'},{semitones:9,name:'sexta mayor'},{semitones:10,name:'séptima menor'},{semitones:11,name:'séptima mayor'},{semitones:12,name:'octava justa'}];
+    const earAnswers=[...document.querySelectorAll('.ear-answer')],earFeedback=document.querySelector('#ear-feedback'),earNext=document.querySelector('#ear-next'),earScore=document.querySelector('#ear-score');
+    let currentInterval,earAttempts=0,earCorrect=0,earContext,earVersion=0;
+    const closeAudio=ctx=>{if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});};
+    const resetAnswers=buttons=>buttons.forEach(button=>{button.disabled=false;button.classList.remove('is-correct','is-wrong');button.setAttribute('aria-pressed','false');});
+    const newInterval=()=>{earVersion++;closeAudio(earContext);earContext=null;currentInterval=intervals[Math.floor(Math.random()*intervals.length)];earFeedback.textContent='Referencia fija: Do4 → segunda nota. Escucha y elige el intervalo.';earNext.classList.add('hidden');resetAnswers(earAnswers);};
+    const pianoTone=(ctx,frequency,start)=>{[1,2,3,4,5].forEach((partial,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.setValueAtTime(frequency*partial,start);gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime([.18,.055,.025,.012,.005][i],start+.008);gain.gain.exponentialRampToValueAtTime(.025/(i+1),start+.18);gain.gain.exponentialRampToValueAtTime(.0001,start+.7);osc.connect(gain).connect(ctx.destination);osc.start(start);osc.stop(start+.72);});};
+    const playInterval=async()=>{if(!AudioEngine){earFeedback.textContent='Tu navegador no dispone de audio. Prueba con otro navegador.';return;}const version=++earVersion;closeAudio(earContext);const ctx=earContext=new AudioEngine();await ctx.resume();if(version!==earVersion)return;const start=ctx.currentTime+.06,first=261.625565;pianoTone(ctx,first,start);pianoTone(ctx,first*2**(currentInterval.semitones/12),start+.8);};
+    document.querySelector('#ear-play').addEventListener('click',()=>playInterval().catch(()=>{earFeedback.textContent='No se pudo iniciar el piano. Pulsa escuchar para reintentar.';}));earNext.addEventListener('click',newInterval);
+    earAnswers.forEach(button=>button.addEventListener('click',()=>{if(button.disabled)return;earAttempts++;const correct=Number(button.dataset.earAnswer)===currentInterval.semitones;if(correct)earCorrect++;earScore.textContent=`${earCorrect} de ${earAttempts}`;earFeedback.textContent=`${correct?'¡Correcto!':'Esta vez era'} ${currentInterval.name}: ${currentInterval.semitones} semitonos. Puedes volver a escucharlo.`;button.classList.add(correct?'is-correct':'is-wrong');button.setAttribute('aria-pressed','true');earAnswers.forEach(answer=>{answer.disabled=true;if(Number(answer.dataset.earAnswer)===currentInterval.semitones)answer.classList.add('is-correct');});earNext.classList.remove('hidden');}));
     newInterval();
-
-    const patterns = [
-      { id: 'quarter', name: 'negras', hits: [0, 2, 4, 6] },
-      { id: 'eighth', name: 'corcheas', hits: [0, 1, 2, 3, 4, 5, 6, 7] },
-      { id: 'syncopated', name: 'síncopa', hits: [0, 3, 4, 7] },
-      { id: 'rests', name: 'golpes con silencios', hits: [0, 2, 6] },
-    ];
-    let currentPattern = null;
-    let rhythmAttempts = 0;
-    let rhythmCorrect = 0;
-    let rhythmContext;
-    const rhythmFeedback = document.querySelector('#rhythm-feedback');
-    const rhythmAnswers = [...document.querySelectorAll('.rhythm-answer')];
-    const rhythmNext = document.querySelector('#rhythm-next');
-    const rhythmScore = document.querySelector('#rhythm-score');
-    const tempoInput = document.querySelector('#rhythm-tempo');
-    const tempoLabel = document.querySelector('#rhythm-tempo-label');
-
-    const newPattern = () => {
-      currentPattern = patterns[Math.floor(Math.random() * patterns.length)];
-      rhythmFeedback.textContent = 'Escucha las veces que necesites y luego elige una opción.';
-      rhythmNext.classList.add('hidden');
-      rhythmAnswers.forEach((button) => { button.disabled = false; });
-    };
-
-    const playPattern = async () => {
-      rhythmContext ??= new AudioEngine();
-      await rhythmContext.resume();
-      const bpm = Number(tempoInput.value);
-      const beat = 60 / bpm;
-      const start = rhythmContext.currentTime + 0.1;
-      for (let step = 0; step < 8; step += 1) {
-        const time = start + step * beat / 2;
-        if (step % 2 === 0) playTone(rhythmContext, 175, time, 0.055, 0.045, 'triangle');
-        if (currentPattern.hits.includes(step)) playTone(rhythmContext, 720, time, 0.09, 0.14, 'square');
-      }
-    };
-
-    tempoInput?.addEventListener('input', () => { tempoLabel.textContent = `${tempoInput.value} BPM`; });
-    document.querySelector('#rhythm-play')?.addEventListener('click', playPattern);
-    rhythmNext?.addEventListener('click', newPattern);
-    rhythmAnswers.forEach((button) => button.addEventListener('click', () => {
-      if (!currentPattern || button.disabled) return;
-      rhythmAttempts += 1;
-      const correct = button.dataset.rhythmAnswer === currentPattern.id;
-      if (correct) rhythmCorrect += 1;
-      rhythmScore.textContent = `Aciertos: ${rhythmCorrect} de ${rhythmAttempts}`;
-      rhythmFeedback.textContent = correct
-        ? `¡Eso! Era un patrón de ${currentPattern.name}.`
-        : `Era un patrón de ${currentPattern.name}. Escucha otra vez en el siguiente reto.`;
-      button.classList.add(correct ? 'border-neon' : 'border-red-500', correct ? 'text-[var(--accent)]' : 'text-red-400');
-      rhythmAnswers.forEach((answer) => { answer.disabled = true; });
-      rhythmNext.classList.remove('hidden');
-    }));
-    newPattern();
+    const patterns=[{id:'quarter',name:'negras',hits:[0,4,8,12]},{id:'eighth',name:'corcheas',hits:[0,2,4,6,8,10,12,14]},{id:'sixteenth',name:'semicorcheas',hits:Array.from({length:16},(_,i)=>i)},{id:'half',name:'blancas',hits:[0,8]},{id:'dotted',name:'corchea con puntillo y semicorchea',hits:[0,3,4,7,8,11,12,15]},{id:'syncopated',name:'síncopa',hits:[0,6,8,14]},{id:'offbeat',name:'contratiempo',hits:[2,6,10,14]},{id:'rests',name:'golpes con silencios',hits:[0,4,12]}];
+    const rhythmAnswers=[...document.querySelectorAll('.rhythm-answer')],rhythmFeedback=document.querySelector('#rhythm-feedback'),rhythmNext=document.querySelector('#rhythm-next'),rhythmScore=document.querySelector('#rhythm-score'),tempoInput=document.querySelector('#rhythm-tempo'),tempoLabel=document.querySelector('#rhythm-tempo-label'),pulse=[...document.querySelectorAll('#rhythm-pulse span')];
+    let currentPattern,rhythmAttempts=0,rhythmCorrect=0,rhythmContext,rhythmVersion=0,pulseTimers=[];
+    const stopRhythm=()=>{rhythmVersion++;pulseTimers.forEach(clearTimeout);pulseTimers=[];pulse.forEach(dot=>dot.classList.remove('is-current'));closeAudio(rhythmContext);rhythmContext=null;};
+    const newPattern=()=>{stopRhythm();currentPattern=patterns[Math.floor(Math.random()*patterns.length)];rhythmFeedback.textContent='Pulso grave: cuatro tiempos. Golpes agudos: identifica el patrón.';rhythmNext.classList.add('hidden');resetAnswers(rhythmAnswers);};
+    const tone=(ctx,frequency,start,duration,volume,wave)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=wave;osc.frequency.setValueAtTime(frequency,start);gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(volume,start+.004);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);osc.connect(gain).connect(ctx.destination);osc.start(start);osc.stop(start+duration+.02);};
+    const playPattern=async()=>{if(!AudioEngine){rhythmFeedback.textContent='Tu navegador no dispone de audio.';return;}stopRhythm();const version=rhythmVersion,ctx=rhythmContext=new AudioEngine();await ctx.resume();if(version!==rhythmVersion)return;const beat=60/Number(tempoInput.value),start=ctx.currentTime+.1;for(let step=0;step<16;step++){const time=start+step*beat/4;if(step%4===0){tone(ctx,step===0?150:175,time,.07,.06,'triangle');pulseTimers.push(setTimeout(()=>{pulse.forEach((dot,i)=>dot.classList.toggle('is-current',i===step/4));},100+step*beat/4*1000));}if(currentPattern.hits.includes(step))tone(ctx,720,time,.065,.1,'triangle');}pulseTimers.push(setTimeout(()=>pulse.forEach(dot=>dot.classList.remove('is-current')),100+beat*4000));};
+    tempoInput.addEventListener('input',()=>{stopRhythm();tempoLabel.textContent=`${tempoInput.value} BPM`;});
+    document.querySelector('#rhythm-play').addEventListener('click',()=>playPattern().catch(()=>{rhythmFeedback.textContent='No se pudo iniciar el audio. Pulsa escuchar para reintentar.';}));rhythmNext.addEventListener('click',newPattern);
+    rhythmAnswers.forEach(button=>button.addEventListener('click',()=>{if(button.disabled)return;rhythmAttempts++;const correct=button.dataset.rhythmAnswer===currentPattern.id;if(correct)rhythmCorrect++;rhythmScore.textContent=`Aciertos: ${rhythmCorrect} de ${rhythmAttempts}`;rhythmFeedback.textContent=`${correct?'¡Eso!':'Esta vez era'} ${currentPattern.name}. Puedes volver a escucharlo antes de continuar.`;button.classList.add(correct?'is-correct':'is-wrong');button.setAttribute('aria-pressed','true');rhythmAnswers.forEach(answer=>{answer.disabled=true;if(answer.dataset.rhythmAnswer===currentPattern.id)answer.classList.add('is-correct');});rhythmNext.classList.remove('hidden');}));
+    newPattern();addEventListener('pagehide',()=>{earVersion++;closeAudio(earContext);stopRhythm();});
   })();
 </script>
+<script is:inline>
+  (()=>{
+    let active=null,previousOverflow='',previousFocus=null;
+    const cards=[...document.querySelectorAll('#herramientas .tool-card')];
+    const sync=()=>cards.forEach(card=>{const on=card===active,button=card.querySelector('.tool-zen-button');button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label',on?'Salir de Modo Zen':'Abrir Modo Zen');button.querySelector('span').textContent=on?'Salir':'Zen';});
+    const reset=()=>{if(!active)return;active.classList.remove('is-tool-zen');active=null;document.body.style.overflow=previousOverflow;document.documentElement.classList.remove('tool-zen-open');sync();previousFocus?.focus({preventScroll:true});};
+    const exit=async()=>{if(document.fullscreenElement===active){try{await document.exitFullscreen();}catch{reset();}}else reset();};
+    cards.forEach(card=>{const button=document.createElement('button');button.type='button';button.className='tool-zen-button';button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>Zen</span>';button.setAttribute('aria-pressed','false');button.setAttribute('aria-label','Abrir Modo Zen');card.prepend(button);button.addEventListener('click',async()=>{if(active===card){await exit();return;}previousFocus=button;previousOverflow=document.body.style.overflow;active=card;card.scrollTop=0;card.classList.add('is-tool-zen');document.body.style.overflow='hidden';document.documentElement.classList.add('tool-zen-open');sync();try{if(card.requestFullscreen)await card.requestFullscreen();}catch{/* CSS fullscreen keeps Zen available on iOS. */}if(active===card)button.focus({preventScroll:true});});});
+    document.addEventListener('fullscreenchange',()=>{if(active&&!document.fullscreenElement)reset();});
+    document.addEventListener('keydown',event=>{if(!active||document.querySelector('dialog[open]'))return;if(event.key==='Escape'){event.preventDefault();exit();}if(event.key==='Tab'){const focusable=[...active.querySelectorAll('button,a[href],select,input,[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length);const first=focusable[0],last=focusable.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}});
+  })();
+</script>
+
+<style is:global>
+  #herramientas .tool-card { display:flex; flex-direction:column; min-width:0; }
+  #herramientas .tool-card > div:first-of-type { padding-right:5.2rem; }
+  .tool-zen-button { position:absolute; top:.75rem; right:.75rem; z-index:6; display:flex; align-items:center; justify-content:center; gap:.4rem; min-width:4.4rem; min-height:2.3rem; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text-primary); padding:.4rem .65rem; font:700 .72rem 'Kode Mono',monospace; transition:background .2s,box-shadow .2s; }
+  .tool-zen-button svg { width:1.1rem; height:1.1rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .tool-zen-button:hover,.tool-zen-button:focus-visible { border-color:var(--accent); box-shadow:0 0 15px color-mix(in srgb,var(--accent) 28%,transparent); }
+  #herramientas .tool-card.is-tool-zen { position:fixed!important; inset:0!important; z-index:100; width:100vw!important; height:100dvh!important; max-width:none!important; max-height:none!important; margin:0!important; padding:clamp(1.25rem,4vw,3rem); border:0; border-radius:0; overflow:auto; overscroll-behavior:contain; transform:none!important; background:var(--surface)!important; box-shadow:none!important; filter:none!important; }
+  .tool-zen-open .site-chrome { visibility:hidden; }
+  .tool-card.is-tool-zen > :not(.tool-zen-button,dialog) { width:100%; max-width:80rem; margin-inline:auto; }
+  .tool-card.is-tool-zen .tool-zen-button { position:sticky; top:0; align-self:flex-end; margin-bottom:1rem; flex-shrink:0; }
+  .tool-card.is-tool-zen h3 { margin-top:1rem; }
+  .tool-card.is-tool-zen .solfege-note { min-height:clamp(6rem,16vh,10rem); }
+  .tool-card .chord-dialog-grid h3 { padding:0; border:0; border-radius:0; background:none; box-shadow:none; text-shadow:none; font:700 .72rem 'Space Mono',monospace; }
+  .ear-card { --activity-color:#22d3ee; --accent:#67e8f9; --border:rgb(34 211 238 / .35); border-color:rgb(34 211 238 / .45); }
+  .rhythm-card { --activity-color:#ff941f; --accent:#ffc947; --border:rgb(255 164 48 / .38); border-color:rgb(255 164 48 / .45); }
+  .ear-card .tool-title-accent { color:#56e1ff; }
+  .rhythm-card .tool-title-accent { color:#ffc947; }
+  .ear-card:hover { border-color:#22d3ee; box-shadow:0 0 28px rgb(34 211 238 / .22); }
+  .rhythm-card:hover { border-color:#ff941f; box-shadow:0 0 28px rgb(255 148 31 / .22); }
+  .ear-choices,.rhythm-choices { display:grid; gap:.65rem; margin-top:1.25rem; }
+  .ear-choices { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .rhythm-choices { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ear-answer,.rhythm-answer { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.35rem; min-width:0; min-height:5.2rem; border:1px solid var(--border); border-radius:1.5rem; padding:.8rem .5rem; color:var(--text-primary); background:var(--control-surface); transition:transform .2s,border-color .2s,background .2s,box-shadow .2s; }
+  .ear-answer strong { font:700 clamp(1.05rem,2vw,1.25rem) 'Kode Mono',monospace; color:var(--accent); }
+  .ear-answer span { font-size:.72rem; font-weight:700; line-height:1.3; text-align:center; }
+  .ear-answer:hover:not(:disabled),.rhythm-answer:hover:not(:disabled) { transform:translateY(-2px); border-color:var(--accent); background:color-mix(in srgb,var(--activity-color) 14%,var(--surface)); box-shadow:0 0 18px color-mix(in srgb,var(--activity-color) 24%,transparent); }
+  .ear-answer:focus-visible,.rhythm-answer:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .rhythm-answer { flex-direction:row; flex-wrap:wrap; column-gap:.6rem; }
+  .rhythm-answer svg { flex-shrink:0; width:2rem; height:2.5rem; color:#ffb640; }
+  .rhythm-answer strong { max-width:calc(100% - 3rem); font-size:.8rem; line-height:1.4; text-align:center; }
+  .rhythm-answer small { width:100%; color:var(--text-muted); font-size:.66rem; text-align:center; }
+  .rhythm-answer:nth-child(even) svg { color:#ffe06b; }
+  .ear-answer.is-correct,.rhythm-answer.is-correct { border:2px solid var(--accent); background:color-mix(in srgb,var(--activity-color) 20%,var(--surface)); }
+  .ear-answer.is-wrong,.rhythm-answer.is-wrong { border:2px solid #f65a77; background:rgb(246 90 119 / .12); }
+  .challenge-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:.75rem; padding-top:1.35rem; margin-top:auto; }
+  .challenge-actions button { min-height:3rem; min-width:min(100%,11rem); border-radius:999px; font-size:.85rem; font-weight:700; }
+  #ear-play { color:#02242c; background:linear-gradient(120deg,#22d3ee,#a5f3fc); box-shadow:0 6px 22px rgb(34 211 238 / .26); }
+  #rhythm-play { color:#352000; background:linear-gradient(120deg,#ff941f,#ffe06b); box-shadow:0 6px 22px rgb(255 148 31 / .26); }
+  #ear-next,#rhythm-next { border-color:var(--accent); color:var(--accent); }
+  #ear-feedback,#rhythm-feedback { font-size:.75rem; line-height:1.6; }
+  .rhythm-pulse { display:flex; justify-content:center; gap:.65rem; margin-top:1.1rem; }
+  .rhythm-pulse span { display:grid; place-items:center; width:2.2rem; height:2.2rem; border:1px solid var(--border); border-radius:50%; color:var(--text-muted); font-size:.8rem; font-weight:700; transition:transform .14s,background .14s; }
+  .rhythm-pulse .is-current { background:#ffc947; color:#352000; border-color:#ff941f; transform:scale(1.12); }
+  :root[data-theme='light'] .ear-card { --accent:#00677e; --activity-color:#06b6d4; --border:rgb(0 103 126 / .4); }
+  :root[data-theme='light'] .rhythm-card { --accent:#924600; --activity-color:#e97700; --border:rgb(163 84 0 / .4); }
+  :root[data-theme='light'] .ear-card .tool-title-accent { color:#00677e; }
+  :root[data-theme='light'] .rhythm-card .tool-title-accent { color:#995100; }
+  :root[data-theme='light'] .rhythm-answer svg { color:#a94a00; }
+  :root[data-theme='light'] .rhythm-answer:nth-child(even) svg { color:#956000; }
+  @media(max-width:480px){.ear-choices{grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}.ear-answer{border-radius:1.2rem;min-height:5rem}.ear-answer span{font-size:.7rem}.rhythm-answer strong{font-size:.74rem}.challenge-actions button{min-width:0;flex:1 1 9rem}.tool-card.is-tool-zen{padding:1rem!important}.tool-card.is-tool-zen > div:first-of-type{padding-right:0!important}}
+</style>
+
+<style is:global>
+  /* Natural document flow in Zen prevents flex children from shrinking or clipping. */
+  #herramientas .tool-card.is-tool-zen {
+    display:block!important; box-sizing:border-box; height:100vh!important; height:100dvh!important;
+    padding:calc(env(safe-area-inset-top,0px) + 1rem) max(1rem,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 2rem) max(1rem,env(safe-area-inset-left,0px))!important;
+    overflow-x:hidden; overflow-y:auto; scroll-padding-top:5rem; -webkit-overflow-scrolling:touch;
+  }
+  .tool-card.is-tool-zen > :not(.tool-zen-button,dialog) { max-width:48rem; }
+  .tool-card.chord-cheatsheet-panel.is-tool-zen > :not(.tool-zen-button,dialog) { max-width:72rem; }
+  .tool-card.is-tool-zen .tool-zen-button { display:flex; position:sticky; top:calc(env(safe-area-inset-top,0px) + .35rem); right:auto; z-index:25; width:max-content; min-width:6.5rem; min-height:48px; margin:0 0 1.25rem auto; color:var(--text-primary); background:var(--surface); border:2px solid var(--accent); box-shadow:0 4px 18px rgb(0 0 0 / .25); font-size:.9rem; }
+  #herramientas .tool-card.is-tool-zen > div:first-of-type { padding-right:0; }
+  .tool-card.is-tool-zen h3 { text-align:center; font-size:clamp(1.75rem,4vw,2.7rem); }
+  .tool-card.is-tool-zen .tool-typewriter { width:100%; clip-path:none; animation:none; }
+  .tool-card.is-tool-zen > p { text-align:center; font-size:max(.85rem,1em); line-height:1.65; }
+  .tool-card.is-tool-zen > button:not(.tool-zen-button) { display:flex; align-items:center; justify-content:center; min-height:48px; }
+  .tool-card.is-tool-zen .solfege-selectors select { min-height:48px; font-size:1rem; }
+  .tool-card.is-tool-zen .solfege-note { min-height:6.5rem; }
+  .tool-card.is-tool-zen .solfege-note strong { font-size:1.8rem; }
+  .tool-card.is-tool-zen .solfege-note span { font-size:.85rem; }
+  .tool-card.is-tool-zen .solfege-note small { font-size:.72rem; }
+  .tool-card.is-tool-zen .solfege-piano { grid-template-columns:repeat(12,minmax(2.8rem,1fr)); overflow-x:auto; padding-bottom:.8rem; }
+  .tool-card.is-tool-zen .piano-key { min-height:7rem; font-size:.75rem; }
+  .tool-card.is-tool-zen .challenge-actions { margin-top:1.2rem; }
+  .tool-card.is-tool-zen .challenge-actions button { min-height:48px; }
+  .tool-card.is-tool-zen .ear-answer span,.tool-card.is-tool-zen .rhythm-answer strong { font-size:.85rem; }
+  .tool-card.is-tool-zen .rhythm-answer small { font-size:.75rem; }
+  .tool-card.is-tool-zen .ear-answer { min-height:6rem; }
+  @media(min-width:641px) and (max-width:820px){.tool-card.is-tool-zen .chord-cheatsheet-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:480px){
+    .tool-card.is-tool-zen .ear-choices { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .tool-card.is-tool-zen .rhythm-choices { grid-template-columns:minmax(0,1fr); }
+    .tool-card.is-tool-zen .solfege-notes { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .tool-card.is-tool-zen .solfege-note small { font-size:.66rem; }
+  }
+</style>
+
+<style is:global>
+.metronome-card { --activity-color:#a77aff; --accent:#d3b6ff; --border:rgb(167 122 255 / .4); }
+.metronome-card .tool-title-accent { color:#c69aff; }
+.metronome-card:hover { border-color:#b68aff; box-shadow:0 0 28px rgb(167 122 255 / .23); }
+.metronome-card .metro-adjust,.metronome-card .metro-select { border-color:var(--border); }
+.metronome-card .metro-adjust:hover { background:rgb(167 122 255 / .16); }
+.metronome-card #metro-toggle { color:#fff; background:linear-gradient(115deg,#713ad5,#9a62f1); box-shadow:0 8px 25px rgb(145 91 235 / .28); }
+.metronome-card .metro-beat.is-current { background:#c69aff; border-color:#c69aff; box-shadow:0 0 18px rgb(167 122 255 / .5); }
+.metro-dial-area { display:flex; flex-direction:column; align-items:center; gap:.9rem; margin:1.4rem auto; }
+.metro-dial-area p { text-align:center; font-size:.72rem; line-height:1.7; color:var(--text-muted); }
+.metro-dial { --dial-angle:-58deg; position:relative; flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; width:clamp(9rem,24vw,12rem); aspect-ratio:1; border:8px solid #413052; border-radius:50%; background:radial-gradient(circle at 35% 25%,#614782,#241631 75%); color:#fff; box-shadow:0 0 0 2px #b883ff,0 12px 28px rgb(0 0 0 / .3),inset 0 2px 8px rgb(255 255 255 / .12); touch-action:none; cursor:ns-resize; user-select:none; }
+.metro-dial strong { font:700 clamp(1.8rem,5vw,2.5rem) 'Kode Mono',monospace; }
+.metro-dial small { font-size:.7rem; color:#ead9ff; }
+.metro-dial-pointer { position:absolute; inset:6px; border-radius:50%; transform:rotate(var(--dial-angle)); pointer-events:none; }
+.metro-dial-pointer::after { content:''; position:absolute; top:3px; left:calc(50% - 2px); width:4px; height:18px; border-radius:3px; background:#e5c6ff; box-shadow:0 0 10px #c69aff; }
+.metro-dial:focus-visible { outline:3px solid var(--accent); outline-offset:6px; }
+.metro-haptic { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem; min-height:44px; font-size:.8rem; color:var(--text-primary); }
+.metro-haptic input { width:1.15rem; height:1.15rem; accent-color:#9a62f1; }
+.metro-haptic-info { text-align:center; color:var(--text-muted); font-size:.7rem; }
+:root[data-theme='light'] .metronome-card { --activity-color:#8d43e8; --accent:#653098; --border:rgb(101 48 152 / .4); }
+:root[data-theme='light'] .metronome-card .tool-title-accent { color:#7535aa; }
+</style>
+

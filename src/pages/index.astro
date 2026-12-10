@@ -1,9 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/home/Hero.astro';
+import MusicRain from '../components/home/MusicRain.astro';
 import JoinQuiz from '../components/home/JoinQuiz.astro';
 ---
 <BaseLayout title="LA NOTA VERDE — Tu espacio musical" description="Un nuevo lugar para aprender, practicar y escribir música.">
-  <Hero />
-  <JoinQuiz />
+  <MusicRain />
+  <div class="home-content"><Hero /><JoinQuiz /></div>
 </BaseLayout>
+
+<style>.home-content { position:relative; z-index:1; }</style>

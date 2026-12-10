@@ -221,8 +221,8 @@ const tuningButtons = [
   .guitar-read-card { grid-area:read; }
   .guitar-chords-card { grid-area:chords; }
   .guitar-secondary-content > a { grid-area:tools; }
-  .guitar-layout-grid { grid-template-areas:'highlight' 'settings' 'board' 'tuning' 'chords' 'read' 'tools'; }
-  @media(min-width:640px){.guitar-layout-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'highlight settings' 'board board' 'tuning tuning' 'chords chords' 'read read' 'tools tools'}}
+  .guitar-layout-grid { grid-template-areas:'highlight' 'settings' 'tuning' 'board' 'chords' 'read' 'tools'; }
+  @media(min-width:640px){.guitar-layout-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'highlight highlight' 'settings tuning' 'board board' 'chords chords' 'read read' 'tools tools'}}
   @media(min-width:900px){.guitar-chords-card .chord-harmony-card{max-width:100%}}
   :global(.chord-card) { aspect-ratio:auto; min-height:8.5rem; padding:10px; }
   :global(.chord-degree) { font-size:10px; }
@@ -732,4 +732,48 @@ const tuningButtons = [
   .greek-reference .gref-wrap { padding: 28px 20px 36px; }
   :root[data-theme='light'] .greek-reference { --bg:#f6fff8; --panel:#e6f3e9; --line:#b5d2bd; --text:#123322; --mute:#547260; --string:#9ab7a2; --fret:#91ad99; background:var(--surface-raised); color:var(--text-primary); }
   :root[data-theme='light'] .greek-reference .gref-scroll { --bg:#08150f; --panel:#0d1f16; --line:#1f3a2c; --text:#d9ecdf; --mute:#7fa08b; --string:#9db8a6; --fret:#2c4d3b; background:#0d1f16; color:#d9ecdf; }
+</style>
+
+<style>
+  .guitar-highlight-card,.guitar-settings-card,.guitar-tuning-card { min-width:0; }
+  .guitar-settings-card {
+    --text-primary:#f3f4f6; --text-muted:#d0d3d9;
+    background:rgb(66 70 78 / .58); border-color:rgb(188 192 201 / .38);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:0 6px 22px rgb(0 0 0 / .12);
+  }
+  .guitar-settings-card .guitar-section-title { color:var(--text-primary); background:none; -webkit-text-fill-color:currentColor; filter:none; text-shadow:none; letter-spacing:.05em; overflow-wrap:normal; }
+  .guitar-settings-card .guitar-select { width:100%; min-width:0; }
+  .guitar-settings-card .guitar-select-label { font-size:.78rem; line-height:1.5; }
+  .guitar-settings-card .note-display-toggle { width:100%; flex-wrap:wrap; gap:.5rem; }
+  .guitar-settings-card .note-display-toggle button { flex:1 1 4.5rem; min-height:44px; padding:.55rem .5rem; }
+  .guitar-settings-card .guitar-interval-toggle { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; min-height:44px; font-size:.8rem; }
+  .guitar-settings-card .guitar-interval-toggle input { flex-shrink:0; }
+  .guitar-settings-card .guitar-interval-toggle > span:last-child { grid-column:1/-1; }
+  .guitar-settings-card .guitar-section-copy { font-size:.85rem; line-height:1.65; }
+  .guitar-highlight-card .scale-select-grid { width:100%; max-width:26rem; grid-template-columns:minmax(5rem,.65fr) minmax(0,1.35fr); gap:1rem; }
+  #scale-root.compact-scale-select,#scale-type.compact-scale-select { min-width:0; width:100%; min-height:44px; font-size:.85rem; line-height:1.4; }
+  .guitar-highlight-card .scale-select-grid label { min-width:0; }
+  .guitar-tuning-card { display:flex; flex-direction:column; }
+  .guitar-tuning-card > div:last-child { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .guitar-tuning-card .tuning-option { min-width:0; min-height:48px; padding:.7rem .55rem; overflow-wrap:anywhere; }
+  .guitar-tuning-card button,.guitar-highlight-card button { min-height:44px; }
+  @media(max-width:520px){.guitar-highlight-card .scale-select-grid{grid-template-columns:minmax(0,1fr);gap:.85rem}}
+  @media(min-width:1024px){
+    .guitar-layout-grid { grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-areas:'highlight highlight settings tuning' 'board board board board' 'chords chords chords chords' 'read read read read' 'tools tools tools tools'; }
+    .guitar-settings-card,.guitar-tuning-card { padding:1rem; }
+    .guitar-settings-card .guitar-section-title,.guitar-tuning-card .guitar-section-title { font-size:1.15rem; letter-spacing:.04em; }
+    #note-filters { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  }
+</style>
+<style is:global>
+  .guitar-settings-card .guitar-select,.guitar-settings-card .guitar-select option,.guitar-settings-card .guitar-interval-toggle { background:#34373e; color:#f3f4f6; border-color:#9298a3; }
+  .guitar-settings-card .note-display-toggle button { color:#f3f4f6; border-color:#9298a3; }
+  .guitar-settings-card .note-display-toggle button[aria-pressed='true'] { color:#20232a; background:#e0e3e9; border-color:#e0e3e9; box-shadow:none; }
+  .guitar-settings-card input { accent-color:#979faa; }
+  :root[data-theme='light'] .guitar-settings-card { --text-primary:#24272e; --text-muted:#454b55; background:rgb(223 225 230 / .58); border-color:rgb(81 87 99 / .4); box-shadow:0 6px 22px rgb(0 0 0 / .07); }
+  :root[data-theme='light'] .guitar-settings-card .guitar-select,:root[data-theme='light'] .guitar-settings-card .guitar-select option,:root[data-theme='light'] .guitar-settings-card .guitar-interval-toggle { color:#24272e; background:#f7f8fa; border-color:#848b98; }
+  :root[data-theme='light'] .guitar-settings-card .note-display-toggle button { color:#303640; border-color:#848b98; }
+  :root[data-theme='light'] .guitar-settings-card .note-display-toggle button[aria-pressed='true'] { color:white; background:#4b515e; border-color:#4b515e; box-shadow:none; }
+  .guitar-settings-card .guitar-select:hover,.guitar-settings-card .guitar-interval-toggle:hover { border-color:#bac0cc; }
+  :root[data-theme='light'] .guitar-settings-card .guitar-select:hover,:root[data-theme='light'] .guitar-settings-card .guitar-interval-toggle:hover { background:#eceef3; border-color:#565e6d; }
 </style>
