@@ -29,7 +29,7 @@ const tuningButtons = [
           </div>
           <button type="button" id="show-scale" class="mt-3 w-full rounded-xl bg-neon px-4 py-3 text-xs font-bold text-ink transition hover:bg-white">Aplicar escala e intervalos</button>
           <div id="scale-degree-legend" class="mt-4 flex flex-wrap gap-x-3 gap-y-2 text-[9px] text-[var(--text-muted)]" aria-live="polite"><span class="flex items-center gap-2"><i class="legend-dot degree-1"></i> I · Tónica</span></div>
-          <div id="note-filters" class="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-12">{sharpNotes.map((note, pitch) => <button type="button" data-pitch-filter={pitch} aria-pressed="false" class="note-filter control-surface grid min-h-14 grid-rows-[auto_auto] place-items-center gap-0.5 rounded-lg border border-[var(--border)] py-2 transition hover:border-neon hover:text-[var(--accent)]"><span class="note-filter-name text-xs font-bold">{note}</span><small class="note-filter-interval text-[8px] font-medium text-[var(--text-muted)]">—</small></button>)}</div>
+          <div id="note-filters" class="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-12">{sharpNotes.map((note, pitch) => <button type="button" data-pitch-filter={pitch} aria-pressed="false" class="note-filter control-surface grid min-h-14 grid-rows-[auto_auto] place-items-center gap-0.5 rounded-lg border border-[var(--border)] py-2 transition hover:border-neon hover:text-[var(--accent)]"><span class="note-filter-name text-xs font-bold">{note}</span><small class="note-filter-interval text-[8px] font-medium text-[var(--text-muted)]">—</small></button>)}<button type="button" data-pitch-filter="0" data-octave-filter="true" aria-pressed="false" hidden class="note-filter control-surface grid min-h-14 grid-rows-[auto_auto] place-items-center gap-0.5 rounded-lg border py-2"><span class="note-filter-name text-xs font-bold">C</span><small class="note-filter-interval">VIII · 8ª J</small></button></div>
         </article>
 
         
@@ -521,13 +521,25 @@ const tuningButtons = [
         button.classList.toggle('is-filter-note', selectedForFilter);
         button.classList.toggle('dim-note', highlightMode === 'none' || (highlightMode === 'scale' && !belongsToScale && !showOtherNotes) || (highlightMode === 'chord' && !selectedForChord));
       });
-      noteFilters.forEach((button) => {
-        const pitch = Number(button.dataset.pitchFilter);
-        button.querySelector('.note-filter-name').textContent = names[pitch];
-        const interval = activeScaleRoot === null ? '—' : (useFlats ? flatIntervalNames : sharpIntervalNames)[(pitch - activeScaleRoot + 12) % 12];
-        button.querySelector('.note-filter-interval').textContent = interval;
-        button.classList.toggle('is-active', highlightMode === 'notes' && selectedPitchClasses.has(Number(button.dataset.pitchFilter)));
-        button.setAttribute('aria-pressed', String(highlightMode === 'notes' && selectedPitchClasses.has(Number(button.dataset.pitchFilter))));
+      const steps=activeScaleRoot===null?[]:(scaleSteps[activeScaleType]||scaleSteps.major);
+      const colors=['#72ff9b','#d4ff72','#ffb36b','#d8a6ff','#ff8fa3','#fff07a','#7ee7ff'];
+      const roman=['I','II','III','IV','V','VI','VII'];
+      noteFilters.forEach(button=>{
+        const octave=button.dataset.octaveFilter==='true';
+        if(octave&&activeScaleRoot!==null)button.dataset.pitchFilter=String(activeScaleRoot);
+        const pitch=Number(button.dataset.pitchFilter),step=activeScaleRoot===null?null:(pitch-activeScaleRoot+12)%12,index=steps.indexOf(step),degree=pitchDegrees.get(pitch);
+        const belongs=activeScaleRoot!==null&&index>=0;
+        button.hidden=octave?activeScaleRoot===null:activeScaleRoot!==null&&!belongs&&!showOtherNotes;
+        button.style.order=activeScaleRoot===null?pitch:octave?steps.length:index>=0?index:steps.length+1+step;
+        button.querySelector('.note-filter-name').textContent=names[pitch];
+        const quality=octave?'8ª J':activeScaleRoot===null?'—':flatIntervalNames[step];
+        const label=octave?'VIII':belongs?roman[degree-1]:'';
+        button.querySelector('.note-filter-interval').textContent=label?label+' · '+quality:quality;
+        button.classList.toggle('is-scale-button',belongs);
+        if(belongs)button.style.setProperty('--filter-degree-color',colors[degree-1]);else button.style.removeProperty('--filter-degree-color');
+        const selected=highlightMode==='notes'&&selectedPitchClasses.has(pitch);
+        button.classList.toggle('is-active',selected);button.setAttribute('aria-pressed',String(selected));
+        button.setAttribute('aria-label',names[pitch]+', '+(label?label+', ':'')+quality);
       });
       document.querySelector('#scale-root').querySelectorAll('option').forEach((option) => { option.textContent = names[Number(option.value)]; });
       const scaleLabel = document.querySelector('#active-scale-label');
@@ -611,7 +623,7 @@ const tuningButtons = [
       if (selectedChordIndex !== null && activeScaleRoot !== null) selectScaleChord(selectedChordIndex);
       else paintBoard();
     });
-    document.querySelector('#show-scale').addEventListener('click', () => {
+    const applyScale = () => {
       const root = Number(document.querySelector('#scale-root').value);
       const scaleType = document.querySelector('#scale-type').value;
       const steps = scaleSteps[scaleType] || scaleSteps.major;
@@ -629,7 +641,10 @@ const tuningButtons = [
       selectedPitchClasses = new Set();
       highlightMode = 'scale';
     paintBoard();
-    });
+    };
+    document.querySelector('#show-scale').addEventListener('click',applyScale);
+    document.querySelector('#scale-root').addEventListener('change',applyScale);
+    document.querySelector('#scale-type').addEventListener('change',applyScale);
 
     const noteSizeSelect = document.querySelector('#fret-note-size');
     boardPanel.style.setProperty('--fret-note-scale', noteSizeSelect.value);
@@ -776,4 +791,36 @@ const tuningButtons = [
   :root[data-theme='light'] .guitar-settings-card .note-display-toggle button[aria-pressed='true'] { color:white; background:#4b515e; border-color:#4b515e; box-shadow:none; }
   .guitar-settings-card .guitar-select:hover,.guitar-settings-card .guitar-interval-toggle:hover { border-color:#bac0cc; }
   :root[data-theme='light'] .guitar-settings-card .guitar-select:hover,:root[data-theme='light'] .guitar-settings-card .guitar-interval-toggle:hover { background:#eceef3; border-color:#565e6d; }
+</style>
+
+<script is:inline>
+  (()=>{
+    const navbar=document.querySelector('body > header.site-chrome');if(!navbar)return;
+    const landscape=matchMedia('(orientation:landscape) and (max-width:1023px), (orientation:landscape) and (max-width:1366px) and (pointer:coarse)');
+    let lastY=scrollY,frame=0;
+    const show=()=>{navbar.classList.remove('guitar-navbar-hidden');navbar.inert=false;document.documentElement.classList.remove('guitar-navbar-collapsed');};
+    const update=()=>{frame=0;const y=Math.max(0,scrollY),delta=y-lastY;
+      if(!landscape.matches||y<96||document.fullscreenElement||document.querySelector('.is-app-fullscreen')||document.querySelector('#mobile-menu-toggle[aria-expanded="true"]')){show();lastY=y;return;}
+      if(Math.abs(delta)<6)return;
+      const hidden=delta>0;navbar.classList.toggle('guitar-navbar-hidden',hidden);navbar.inert=hidden;document.documentElement.classList.toggle('guitar-navbar-collapsed',hidden);lastY=y;
+    };
+    addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(update);},{passive:true});
+    landscape.addEventListener('change',()=>{show();lastY=scrollY;});addEventListener('resize',()=>{show();lastY=scrollY;});
+    document.addEventListener('fullscreenchange',show);addEventListener('pagehide',show);
+  })();
+</script>
+<style is:global>
+  .guitar-navbar-hidden { transform:translateY(-100%); pointer-events:none; }
+  body > header.site-chrome { transition:transform .25s ease-in-out; }
+  .guitar-navbar-collapsed #app-sidebar { top:0; }
+  #note-filters .note-filter[hidden] { display:none!important; }
+  #note-filters .note-filter { min-width:0; min-height:64px; padding:.65rem .25rem; gap:.35rem; }
+  #note-filters .note-filter-name { font-size:1.1rem; font-weight:800; line-height:1.2; }
+  #note-filters .note-filter-interval { font-size:.65rem; font-weight:700; line-height:1.35; text-align:center; }
+  #note-filters .note-filter.is-scale-button { color:#07100b; background:var(--filter-degree-color); border:2px solid var(--filter-degree-color); }
+  #note-filters .note-filter.is-scale-button .note-filter-name,#note-filters .note-filter.is-scale-button .note-filter-interval { color:#07100b; }
+  #note-filters .note-filter.is-scale-button:hover { color:#07100b; box-shadow:0 0 16px color-mix(in srgb,var(--filter-degree-color) 45%,transparent); }
+  #note-filters .note-filter.is-scale-button.is-active { color:#07100b; background:var(--filter-degree-color); outline:3px solid var(--text-primary); outline-offset:2px; box-shadow:inset 0 0 0 2px #07100b; }
+  #note-filters .note-filter:focus-visible { outline:3px solid var(--text-primary); outline-offset:3px; }
+  @media(prefers-reduced-motion:reduce){body > header.site-chrome{transition:none}}
 </style>
