@@ -25,6 +25,40 @@ chords.push(
   {name:'Gm7',root:'6.ª cuerda',shape:'3 5 3 3 3 3',frets:['3','5','3','3','3','3']}
 );
 const rootOrder=['A','B','C','D','E','F','G'];
+const pitchClasses: Record<string, number> = { A: 9, B: 11, C: 0, D: 2, E: 4, F: 5, G: 7 };
+const openPitch = { 4: 2, 5: 9, 6: 4 };
+function addPosition(note: string, suffix: string, string: 4 | 5 | 6, offsets: (number | null)[]) {
+  let base = (pitchClasses[note] - openPitch[string] + 12) % 12;
+  if (offsets.some(offset => offset !== null && base + offset < 0)) base += 12;
+  const frets = offsets.map(offset => offset === null ? 'x' : String(base + offset));
+  const name = note + suffix;
+  const shape = frets.join(' ');
+  if (!chords.some(chord => chord.name === name && chord.shape === shape)) {
+    chords.push({ name, root: `${string}.ª cuerda`, shape, frets });
+  }
+}
+for (const note of rootOrder) {
+  addPosition(note, 'sus2', 6, [0, 2, 4, null, 0, 0]);
+  addPosition(note, 'sus2', 5, [null, 0, 2, 2, 0, 0]);
+  addPosition(note, 'sus2', 4, [null, null, 0, 2, 3, 0]);
+  addPosition(note, 'sus4', 6, [0, 2, 2, 2, 0, 0]);
+  addPosition(note, 'sus4', 5, [null, 0, 2, 2, 3, 0]);
+  addPosition(note, 'sus4', 4, [null, null, 0, 2, 3, 3]);
+  addPosition(note, '6', 6, [0, null, -1, 1, 0, null]);
+  addPosition(note, '6', 5, [null, 0, 2, 2, 2, 2]);
+  addPosition(note, '6', 4, [null, null, 0, 2, 0, 2]);
+  for (const quality of ['maj', 'm', '']) {
+    const minor = quality === 'm';
+    const majorSeventh = quality === 'maj';
+    const seventh = majorSeventh ? 1 : 0;
+    const third = minor ? 0 : 1;
+    addPosition(note, quality + '7', 6, [0, null, seventh, third, 0, null]);
+    addPosition(note, quality + '7', 4, [null, null, 0, 2, seventh + 1, third + 1]);
+    addPosition(note, quality + '9', 5, [null, 0, minor ? -2 : -1, seventh, 0, 0]);
+    addPosition(note, quality + '9', 6, [0, null, seventh, third, null, 2]);
+    addPosition(note, quality + '9', 4, [null, null, 0, minor ? -2 : -1, seventh + 1, 0]);
+  }
+}
 const qualityOrder=(name:string)=>name.includes('maj')?0:name.includes('m')?1:2;
 chords.sort((a,b)=>rootOrder.indexOf(a.name[0])-rootOrder.indexOf(b.name[0])||qualityOrder(a.name)-qualityOrder(b.name));
 const earChoices=[['0','Unísono','1J'],['1','2.ª menor','2m'],['2','2.ª mayor','2M'],['3','3.ª menor','3m'],['4','3.ª mayor','3M'],['5','4.ª justa','4J'],['6','Tritono','4A / 5d'],['7','5.ª justa','5J'],['8','6.ª menor','6m'],['9','6.ª mayor','6M'],['10','7.ª menor','7m'],['11','7.ª mayor','7M'],['12','Octava','8J']];
@@ -75,9 +109,42 @@ const chordColor = (name: string): string => {
         <button id="solfege-play" class="mt-4 w-full rounded-xl border border-neon/30 px-4 py-3 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10">▶ Escuchar escala</button><p id="solfege-hint" aria-live="polite" class="mt-3 min-h-8 text-center text-[9px] leading-4 text-[var(--text-muted)]">Elige una nota o escucha la escala completa.</p>
       </article>
       <article class="tool-card chord-cheatsheet-panel glow-hover surface rounded-3xl p-6 sm:p-7 lg:col-span-2 lg:row-start-2">
-        <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">02 / Acordes</span><span class="text-2xl">⌁</span></div><div class="mt-5 flex flex-wrap items-center justify-between gap-3"><h3 id="chord-cheatsheet-title" class="text-2xl font-bold">Cheatsheet 7.ª.</h3><div class="chord-cheatsheet-controls"><button id="chord-extension-toggle" type="button" class="rounded-xl border border-neon/40 px-4 py-2 text-xs font-bold text-[var(--accent)] transition hover:bg-neon/10 hover:shadow-[0_0_18px_rgb(99_245_140_/_0.2)]" aria-pressed="false">Ver acordes con 9.ª</button></div></div><p id="chord-cheatsheet-description" class="mt-2 text-xs leading-6 text-[var(--text-muted)]">Acordes esenciales con raíz en 4.ª, 5.ª y 6.ª cuerda. Cuerdas de 6.ª a 1.ª.</p>
+        <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">02 / Acordes</span><span class="text-2xl">⌁</span></div><div class="mt-5 flex flex-wrap items-center justify-between gap-3"><h3 id="chord-cheatsheet-title" class="text-2xl font-bold">Cheatsheet de acordes</h3><div class="chord-cheatsheet-controls" role="group" aria-label="Familia de acordes">
+          {[['7','7ma'], ['9','9nas'], ['sus2','Sus2'], ['sus4','Sus4'], ['6','6tas']].map(([family,label]) => (
+            <button type="button" data-family={family} aria-pressed={family === '7' ? 'true' : 'false'}>{label}</button>
+          ))}
+        </div></div>
+        <div class="tab-finder" role="search" aria-label="Identificar acorde por tablatura">
+          <div class="tab-heading">
+            <strong>Buscar por tablatura</strong>
+            <button type="button" id="tab-help-open" aria-label="Cómo buscar por tablatura" aria-haspopup="dialog" aria-controls="tab-help">?</button>
+          </div>
+          <div class="tab-strings">
+            {['Mi','La','Re','Sol','Si','Mi'].map((note,i) => <label>
+              <small>{6-i}.ª · {note}</small>
+              <input type="text" aria-label={`Traste en ${6-i}.ª cuerda, ${note}`} maxlength="2" placeholder="–" autocomplete="off" spellcheck="false" aria-controls="chord-cheatsheet-list" />
+            </label>)}
+          </div>
+          <button type="button" id="clear-tab-query" hidden>Limpiar</button>
+          <dialog id="tab-help" aria-labelledby="tab-help-title">
+            <div class="tab-help-content">
+              <h2 id="tab-help-title">Cómo buscar por tablatura</h2>
+              <p>Escribe de izquierda a derecha, de la 6.ª cuerda (Mi grave) a la 1.ª (Mi agudo). Cada casilla representa una cuerda.</p>
+              <p>Introduce el número de traste, <b>0</b> para una cuerda al aire o <b>x</b> para silenciarla. Usa espacio o Tab para pasar a la siguiente casilla. También puedes pegar una tablatura completa.</p>
+              <p>Prueba <code>x 0 2 0 2 0</code>. Al completar las seis cuerdas verás la tarjeta de <b>A7</b>. La búsqueda recorre todo el cheatsheet. Pulsa <b>Limpiar</b> para volver a tus filtros.</p>
+              <form method="dialog"><button autofocus>Cerrar ayuda</button></form>
+            </div>
+          </dialog>
+        </div>
         <div class="chord-root-tabs" role="group" aria-label="Mostrar acordes por nota"><button type="button" data-chord-root="all" aria-pressed="true">Todos</button>{['A','B','C','D','E','F','G'].map((note,i)=><button type="button" data-chord-root={note} aria-pressed="false" style={`--chord-color:${chordColor(note)}`}><strong>{note}</strong><small>{['La','Si','Do','Re','Mi','Fa','Sol'][i]}</small></button>)}</div>
-        <div id="chord-cheatsheet-list" class="chord-cheatsheet-list mt-5 grid gap-3">{chords.map((chord) => <div role="button" tabindex="0" aria-label={`Ver detalles de ${chord.name}`} class="chord-cheatsheet-card rounded-xl border border-[var(--border)] bg-black/15 p-3" style={`--chord-color:${chordColor(chord.name)}`}><div class="flex items-center justify-between"><b class="text-lg">{chord.name}</b><span class="chord-root-label">{chord.root}</span></div><div class="mt-2 flex gap-1">{chord.frets.map((fret) => <span class="chord-fret-cell grid place-items-center rounded control-surface font-mono">{fret}</span>)}</div><p class="mt-1 font-mono text-[8px] text-[var(--text-muted)]">{chord.shape}</p></div>)}</div>
+        <div class="chord-string-filter" role="group" aria-label="Filtrar por cuerda raíz">
+          <span>Cuerda raíz</span>
+          {[['all', 'Todas'], ['4', '4.ª'], ['5', '5.ª'], ['6', '6.ª']].map(([value, label]) => (
+            <button type="button" class="chord-root-label" data-string={value} aria-pressed={value === 'all' ? 'true' : 'false'}>{label}</button>
+          ))}
+        </div>
+        <p id="chord-filter-empty" class="mt-4 text-sm" role="status" hidden>No hay posiciones para esta combinación.</p>
+        <div id="chord-cheatsheet-list" class="chord-cheatsheet-list mt-5 grid gap-3">{chords.map((chord) => <div role="button" tabindex="0" data-shape={chord.shape} data-root-string={chord.root[0]} data-extension={chord.name.includes('sus') ? chord.name.slice(1) : chord.name.slice(-1)} hidden={!chord.name.endsWith("7")} aria-label={`${chord.name}, raíz en ${chord.root}`} class="chord-cheatsheet-card rounded-xl border border-[var(--border)] bg-black/15 p-3" style={`--chord-color:${chordColor(chord.name)}`}><div class="flex items-center justify-between"><b class="text-lg">{chord.name}</b><span class="chord-root-label" data-string={chord.root[0]}>{chord.root}</span></div><div class="mt-2 flex gap-1">{chord.frets.map((fret) => <span class="chord-fret-cell grid place-items-center rounded control-surface font-mono">{fret}</span>)}</div><p class="mt-1 font-mono text-[8px] text-[var(--text-muted)]">{chord.shape}</p></div>)}</div>
         <p class="mt-4 text-[9px] leading-4 text-[var(--text-muted)]">Números = traste · 0 = cuerda al aire · x = no tocar. Diagramas en orden 6.ª → 1.ª.</p>
       </article>
 
@@ -360,7 +427,47 @@ const chordColor = (name: string): string => {
   .chord-cheatsheet-card { position:relative; z-index:0; border-color:color-mix(in srgb,var(--chord-color,#72ff9b) 48%,transparent); background:#030504!important; box-shadow:inset 0 1px rgb(255 255 255 / .025),0 8px 20px rgb(0 0 0 / .28); transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s,border-color .32s,opacity .24s,filter .24s; transform-origin:center; }
   .chord-cheatsheet-card b { color:var(--chord-color,#72ff9b); }
   .chord-cheatsheet-card:hover { z-index:5; transform:scale(1.2); border-color:var(--chord-color,#72ff9b); box-shadow:0 0 0 1px var(--chord-color,#72ff9b),0 0 28px color-mix(in srgb,var(--chord-color,#72ff9b) 55%,transparent); background:#050906; }
-  .chord-root-label { color:var(--text-muted); font-size:.8rem; }
+  .chord-root-label {
+    flex-shrink:0; padding:.2em .55em; border-radius:.45em; border:1px solid currentColor;
+    background:var(--string-bg); color:var(--string-ink); font-size:.78rem; font-weight:800;
+  }
+  .tab-finder { margin-top:1rem; padding:1rem; border:1px solid var(--border); border-radius:1rem; background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 9%,transparent),transparent 75%); }
+  .tab-finder:focus-within { border-color:var(--accent); }
+  #herramientas .chord-cheatsheet-panel > .tab-finder { width:33.333vw; max-width:100%; }
+  @media (max-width:720px) { #herramientas .chord-cheatsheet-panel > .tab-finder { width:min(100%,24rem); } }
+  .tab-heading { display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+  #tab-help-open { width:2rem; height:2rem; border:1px solid var(--accent); border-radius:50%; color:var(--accent); font-weight:800; cursor:pointer; }
+  .tab-strings { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.25rem; margin-top:.75rem; }
+  .tab-strings label { text-align:center; }
+  .tab-strings small { display:block; font-size:.65rem; color:var(--text-muted); }
+  .tab-strings input { display:block; width:100%; height:2.75rem; margin-top:.3rem; border:1px solid var(--border); border-radius:.55rem; text-align:center; background:var(--surface); font:700 1.1rem monospace; }
+  .tab-strings input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  #clear-tab-query { margin-top:.5rem; padding:.25rem; font-weight:700; text-decoration:underline; }
+  #tab-help { position:fixed; inset:0; width:100%; height:100dvh; max-width:none; max-height:none; margin:0; padding:1.25rem; color:var(--text-primary); background:var(--surface); overflow:auto; }
+  #tab-help[open] { display:grid; }
+  .tab-help-content { margin:auto; width:min(100%,36rem); }
+  .tab-help-content h2 { font-size:clamp(1.6rem,4vw,2.5rem); font-weight:800; }
+  .tab-help-content p { margin:1rem 0; line-height:1.65; }
+  .tab-help-content code { color:var(--accent); white-space:nowrap; }
+  .tab-help-content button { border-radius:.6rem; padding:.65rem 1rem; border:1px solid var(--accent); font-weight:700; }
+  .chord-string-filter { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:1rem; }
+  .chord-string-filter > span { font-size:.85rem; font-weight:700; }
+  .chord-string-filter button { min-width:2.75rem; min-height:2.75rem; cursor:pointer; }
+  .chord-string-filter [data-string="all"] { --string-bg:var(--surface); --string-ink:var(--text); }
+  .chord-string-filter button:not([data-string="all"]) { box-shadow:inset 0 -3px rgb(0 0 0 / .2),0 0 .65rem color-mix(in srgb,var(--string-bg) 32%,transparent); }
+  .chord-string-filter [aria-pressed="true"] { outline:2px solid var(--accent); outline-offset:2px; }
+  .chord-string-filter button:focus-visible { outline:3px dashed currentColor; outline-offset:2px; }
+  .chord-root-label[data-string="4"] { --string-bg:#29eefc; --string-ink:#002c38; }
+  .chord-root-label[data-string="5"] { --string-bg:#d6ff36; --string-ink:#263000; }
+  .chord-root-label[data-string="6"] { --string-bg:#ea80ff; --string-ink:#340b42; }
+  .chord-cheatsheet-controls { gap:.35rem; }
+  .chord-cheatsheet-controls button {
+    width:2.8rem; aspect-ratio:1; border:1px solid var(--border); border-radius:.55rem;
+    font-size:.84rem; font-weight:800; cursor:pointer;
+  }
+  .chord-cheatsheet-controls button:hover { border-color:var(--accent); }
+  .chord-cheatsheet-controls button[aria-pressed="true"] { background:#93f5ad; color:#10351a; border-color:#16703b; box-shadow:inset 0 -3px #247641; }
+  .chord-cheatsheet-controls button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .chord-fret-cell { width:1.875rem; height:2.2rem; flex:0 0 1.875rem; background:#101311!important; color:#eaffef; font-size:.78rem; }
   @media(max-width:640px){.chord-cheatsheet-card:hover{transform:scale(1.04)}}
   .chord-cheatsheet-card.is-selected { z-index:5; transform:scale(1.12); border-color:var(--chord-color,#2a9134); box-shadow:0 0 0 1px var(--chord-color,#2a9134),0 10px 28px color-mix(in srgb,var(--chord-color,#2a9134) 34%,transparent); background:#10251a; }
@@ -369,11 +476,8 @@ const chordColor = (name: string): string => {
   :root[data-theme='light'] .chord-cheatsheet-card b { color:color-mix(in srgb,var(--chord-color,#087a3b) 88%,#092c18); }
   :root[data-theme='light'] .chord-cheatsheet-card:hover { background:#fff; border-color:color-mix(in srgb,var(--chord-color,#087a3b) 82%,#092c18); box-shadow:0 0 0 1px color-mix(in srgb,var(--chord-color,#087a3b) 72%,#092c18),0 12px 30px color-mix(in srgb,var(--chord-color,#087a3b) 20%,transparent); }
   :root[data-theme='light'] .chord-cheatsheet-card.is-selected { background:#fff; border-color:color-mix(in srgb,var(--chord-color,#2a9134) 82%,#092c18); box-shadow:0 0 0 1px color-mix(in srgb,var(--chord-color,#2a9134) 72%,#092c18),0 12px 30px color-mix(in srgb,var(--chord-color,#2a9134) 20%,transparent); }
-  :root[data-theme='light'] .chord-root-label { color:#355b45; }
   :root[data-theme='light'] .chord-fret-cell { background:#e6f0e9!important; color:#102a1b; font-weight:800; }
   :root[data-theme='light'] #chord-cheatsheet-description { color:#355b45; }
-  :root[data-theme='light'] #chord-extension-toggle { color:#075b31; border-color:#168849; background:#f7fff9; }
-  :root[data-theme='light'] #chord-extension-toggle:hover { color:#043c20; background:#e2f7e9; border-color:#087a3b; }
   .metro-adjust { min-height:2.4rem; min-width:3.2rem; border:1px solid rgb(99 245 140 / .26); border-radius:.7rem; background:var(--control-surface); padding:.5rem .8rem; color:var(--text-primary); font-size:.75rem; font-weight:800; transition:transform .18s,border-color .18s,background .18s,box-shadow .18s; }
   .metro-adjust:hover { transform:translateY(-2px); border-color:var(--accent); background:rgb(99 245 140 / .1); box-shadow:0 0 16px rgb(99 245 140 / .14); }
   .metro-label { display:grid; gap:.45rem; color:var(--text-muted); font-size:.65rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
@@ -422,39 +526,100 @@ const chordColor = (name: string): string => {
     dialog?.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();moveChord(event.key==='ArrowLeft'?-1:1);}});
     const intervalColors=['#16c26a','#12b8d6','#12b8d6','#ff4f9a','#ff4f9a','#ff8a3d','#ff8a3d','#7c4dff','#ff4f9a','#ff4f9a','#ffc21a','#ffc21a'];
     const intervalInk=['#04170c','#031a20','#031a20','#2a0314','#2a0314','#2a1200','#2a1200','#fff','#2a0314','#2a0314','#2a1c00','#2a1c00'];
-    const drawFretboard=()=>{const rows=[...notes.querySelectorAll('li')],frets=[...tab.children].map(c=>c.querySelector('b')?.textContent||'x'),degreeLabels=['1','♭9','9','♭3','3','11','#11','5','♭13','13','♭7','7'];rows.forEach((row,index)=>{const string=Number(row.textContent.match(/Cuerda\s+(\d+)/)?.[1]),pc=pitchMap[row.querySelector('strong')?.textContent]??0,root=pitchMap[title.textContent.match(/^[A-G](?:♯|♭)?/)?.[0]]??0,iv=(pc-root+12)%12;row.dataset.string=string;row.style.setProperty('--interval-color',intervalColors[iv]);row.style.setProperty('--interval-ink',intervalInk[iv]);row.style.animationDelay=`${index*55}ms`;let degree=row.querySelector('b');if(!degree){degree=document.createElement('b');row.append(degree);}degree.textContent=degreeLabels[iv];});[...tab.children].forEach((cell,i)=>{const row=rows.find(r=>Number(r.dataset.string)===6-i);if(row){cell.style.setProperty('--cell-color',row.style.getPropertyValue('--interval-color'));cell.style.setProperty('--interval-color',row.style.getPropertyValue('--interval-color'));}});
+    const drawFretboard=()=>{const rows=[...notes.querySelectorAll('li')],frets=[...tab.children].map(c=>c.querySelector('b')?.textContent||'x'),degreeLabels=['1','♭9',title.textContent.endsWith('sus2')?'2':'9','♭3','3',title.textContent.endsWith('sus4')?'4':'11','#11','5','♭13',title.textContent.endsWith('6')?'6':'13','♭7','7'];rows.forEach((row,index)=>{const string=Number(row.textContent.match(/Cuerda\s+(\d+)/)?.[1]),pc=pitchMap[row.querySelector('strong')?.textContent]??0,root=pitchMap[title.textContent.match(/^[A-G](?:♯|♭)?/)?.[0]]??0,iv=(pc-root+12)%12;row.dataset.string=string;row.style.setProperty('--interval-color',intervalColors[iv]);row.style.setProperty('--interval-ink',intervalInk[iv]);row.style.animationDelay=`${index*55}ms`;let degree=row.querySelector('b');if(!degree){degree=document.createElement('b');row.append(degree);}degree.textContent=degreeLabels[iv];});[...tab.children].forEach((cell,i)=>{const row=rows.find(r=>Number(r.dataset.string)===6-i);if(row){cell.style.setProperty('--cell-color',row.style.getPropertyValue('--interval-color'));cell.style.setProperty('--interval-color',row.style.getPropertyValue('--interval-color'));}});
       const positive=frets.map(Number).filter(n=>Number.isFinite(n)&&n>0),start=positive.length&&Math.max(...positive)>4?Math.min(...positive):1,rowsCount=Math.max(4,Math.max(...positive,4)-start+1),x0=32,dx=62,top=42,dy=52,width=380,height=top+rowsCount*dy+38;let svg=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Forma del acorde ${title.textContent} en el diapasón">`;
       for(let s=0;s<6;s++){const x=x0+s*dx;svg+=`<text class="chord-board-string" x="${x}" y="18" text-anchor="middle">${6-s}ª</text>`;}for(let f=0;f<=rowsCount;f++)svg+=`<line class="chord-board-line ${f===0&&start===1?'chord-board-nut':''}" x1="${x0}" x2="${x0+5*dx}" y1="${top+f*dy}" y2="${top+f*dy}"/>`;for(let s=0;s<6;s++)svg+=`<line class="chord-board-line" x1="${x0+s*dx}" x2="${x0+s*dx}" y1="${top}" y2="${top+rowsCount*dy}"/>`;
       if(start>1)svg+=`<text class="chord-board-fret" x="8" y="${top+dy*.65}">${start}</text>`;
       frets.forEach((f,i)=>{const string=6-i,x=x0+i*dx,row=rows.find(r=>Number(r.dataset.string)===string);if(f==='x')svg+=`<text class="chord-board-muted" x="${x}" y="${top-12}">×</text>`;else if(Number(f)===0)svg+=`<circle class="chord-board-open" cx="${x}" cy="${top-15}" r="6"/>`;else if(row){const y=top+(Number(f)-start+.5)*dy;svg+=`<g class="chord-fret-dot" data-string="${string}"><circle cx="${x}" cy="${y}" r="17" fill="${row.style.getPropertyValue('--interval-color')}"/><text x="${x}" y="${y+5}" text-anchor="middle" fill="${row.style.getPropertyValue('--interval-ink')}" font-size="13" font-weight="700">${row.querySelector('strong').textContent}</text></g>`;}});svg+='</svg>';document.querySelector('#chord-dialog-board').innerHTML=svg;};
     new MutationObserver(drawFretboard).observe(notes,{childList:true});
     new MutationObserver(()=>{title.classList.remove('swap');void title.offsetWidth;title.classList.add('swap');}).observe(title,{childList:true,characterData:true,subtree:true});
-    const toggle = document.querySelector('#chord-extension-toggle');
     const list = document.querySelector('#chord-cheatsheet-list');
     let selectedChordRoot='all';
-    const applyChordNoteFilter=()=>{const rootColors={A:'#ff7800',B:'#f04458',C:'#16db65'};[...list.querySelectorAll('.chord-cheatsheet-card')].forEach(card=>{const root=card.querySelector('b')?.textContent?.trim().match(/^[A-G](?:♯|♭)?/)?.[0]||'C';if(rootColors[root])card.style.setProperty('--chord-color',rootColors[root]);card.hidden=selectedChordRoot!=='all'&&root!==selectedChordRoot;});document.querySelectorAll('[data-chord-root]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.chordRoot===selectedChordRoot)));};
-    document.querySelectorAll('[data-chord-root]').forEach(button=>button.addEventListener('click',()=>{selectedChordRoot=button.dataset.chordRoot;applyChordNoteFilter();}));
-    applyChordNoteFilter();
-    if (!toggle || !list) return;
-    const originalCards = list.innerHTML;
-    const naturalRoots = [{note:'A',fret:12},{note:'B',fret:2},{note:'C',fret:3},{note:'D',fret:5},{note:'E',fret:7},{note:'F',fret:8},{note:'G',fret:10}];
-    const ninths = naturalRoots.flatMap(({note,fret}) => {
-      const make = (suffix, offsets) => { const frets=['x',String(fret),String(fret+offsets[0]),String(fret+offsets[1]),String(fret+offsets[2]),String(fret+offsets[3])]; return [`${note}${suffix}`,'5.ª cuerda',frets.join(' '),frets]; };
-      return [make('maj9',[-1,1,0,0]),make('m9',[-2,0,0,0]),make('9',[-1,0,0,0])];
-    });
-    const renderNinths = () => {
-      list.innerHTML = ninths.map(([name, root, shape, frets]) => `<div role="button" tabindex="0" aria-label="Ver detalles de ${name}" class="chord-cheatsheet-card rounded-xl border border-[var(--border)] bg-black/15 p-3" style="--chord-color:${({C:'#72ff9b','C♯':'#c4ff6b',D:'#ffcc66','D♯':'#ff8f70',E:'#ff6f91',F:'#d78cff','F♯':'#8f9dff',G:'#6edbff','G♯':'#63f0d1',A:'#b2f078','A♯':'#ffd166',B:'#ff9fbd'})[name.match(/^[A-G](?:♯|♭)?/)?.[0]]||'#72ff9b'}"><div class="flex items-center justify-between"><b class="text-lg">${name}</b><span class="chord-root-label">${root}</span></div><div class="mt-2 flex gap-1">${frets.map(fret => `<span class="chord-fret-cell grid place-items-center rounded control-surface font-mono">${fret}</span>`).join('')}</div><p class="mt-1 font-mono text-[8px] text-[var(--text-muted)]">${shape}</p></div>`).join('');
+    let selectedExtension='7';
+    let selectedString = 'all';
+    const stringButtons = document.querySelectorAll('.chord-string-filter button');
+    const cards = [...list.querySelectorAll('.chord-cheatsheet-card')];
+    const tabInputs = [...document.querySelectorAll('.tab-strings input')];
+    const clearTab = document.querySelector('#clear-tab-query');
+    const status = document.querySelector('#chord-filter-empty');
+    const help = document.querySelector('#tab-help');
+    document.querySelector('#tab-help-open').addEventListener('click', () => help.showModal());
+    help.addEventListener('close', () => document.querySelector('#tab-help-open').focus());
+    function resetTab() {
+      tabInputs.forEach(input => { input.value = ''; });
+    }
+    function searchTablature() {
+      const frets = tabInputs.map(input => input.value.trim().toLowerCase());
+      const count = frets.filter(Boolean).length;
+      clearTab.hidden = count === 0;
+      if (!count) return false;
+      const valid = frets.every(f => !f || /^(x|[0-9]{1,2})$/.test(f));
+      const complete = valid && count === 6;
+      const shape = frets.map(f => f === 'x' ? f : String(Number(f))).join(' ');
+      let matches = 0;
+      for (const card of cards) {
+        card.hidden = !complete || card.dataset.shape !== shape;
+        if (!card.hidden) matches++;
+      }
+      status.hidden = false;
+      if (!valid) status.textContent = 'Escribe un número de traste o x en cada casilla.';
+      else if (!complete) status.textContent = `Completa las seis cuerdas (${count}/6).`;
+      else if (!matches) status.textContent = 'Esta tablatura no está en el cheatsheet.';
+      else status.textContent = matches === 1 ? '1 posición encontrada en el cheatsheet.' : `${matches} posiciones encontradas en el cheatsheet.`;
+      return true;
+    }
+    const applyChordFilters = () => {
+      if (searchTablature()) return;
+      status.textContent = 'No hay posiciones para esta combinación.';
+      const rootColors = { A:'#ff7800', B:'#f04458', C:'#16db65' };
+      for (const card of cards) {
+        const root = card.querySelector('b').textContent.trim()[0];
+        if (rootColors[root]) card.style.setProperty('--chord-color', rootColors[root]);
+        card.hidden = card.dataset.extension !== selectedExtension
+          || (selectedChordRoot !== 'all' && root !== selectedChordRoot)
+          || (selectedString !== 'all' && card.dataset.rootString !== selectedString);
+      }
+      document.querySelector('#chord-filter-empty').hidden = cards.some(card => !card.hidden);
+      document.querySelectorAll('[data-chord-root]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.chordRoot === selectedChordRoot)));
+      stringButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.string === selectedString)));
     };
-    toggle.addEventListener('click', () => {
-      const showNinths = toggle.getAttribute('aria-pressed') !== 'true';
-      toggle.setAttribute('aria-pressed', String(showNinths));
-      document.querySelector('#chord-cheatsheet-title').textContent = `Cheatsheet ${showNinths ? '9.ª' : '7.ª'}.`;
-      document.querySelector('#chord-cheatsheet-description').textContent = `${showNinths ? 'Acordes de novena' : 'Acordes de séptima'} con raíz en 4.ª, 5.ª y 6.ª cuerda. Cuerdas de 6.ª a 1.ª.`;
-      toggle.textContent = showNinths ? 'Volver a acordes con 7.ª' : 'Ver acordes con 9.ª';
-      if (showNinths) renderNinths();
-      else list.innerHTML = originalCards;
-      applyChordNoteFilter();
+    tabInputs.forEach((input, index) => {
+      input.addEventListener('input', applyChordFilters);
+      input.addEventListener('focus', () => input.select());
+      input.addEventListener('keydown', event => {
+        if (event.key === ' ' || event.key === 'Enter') {
+          event.preventDefault();
+          tabInputs[index + 1]?.focus();
+        }
+      });
+      input.addEventListener('paste', event => {
+        const text = event.clipboardData.getData('text').trim().toLowerCase();
+        const values = /^[0-9x]{6}$/.test(text) ? [...text] : text.split(/[\s,-]+/);
+        if (values.length !== 6 || !values.every(value => /^(x|[0-9]{1,2})$/.test(value))) return;
+        event.preventDefault();
+        tabInputs.forEach((field, i) => { field.value = values[i]; });
+        applyChordFilters();
+      });
     });
+    clearTab.addEventListener('click', () => {
+      resetTab();
+      applyChordFilters();
+      tabInputs[0].focus();
+    });
+    stringButtons.forEach(button => button.addEventListener('click', () => {
+      resetTab();
+      selectedString = button.dataset.string;
+      applyChordFilters();
+    }));
+    document.querySelectorAll('[data-chord-root]').forEach(button=>button.addEventListener('click',()=>{resetTab();selectedChordRoot=button.dataset.chordRoot;applyChordFilters();}));
+    applyChordFilters();
+    const familyButtons = document.querySelectorAll('.chord-cheatsheet-controls [data-family]');
+    familyButtons.forEach(button => button.addEventListener('click', () => {
+      resetTab();
+      selectedExtension = button.dataset.family;
+      familyButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      applyChordFilters();
+    }));
   })();
 </script>
 
