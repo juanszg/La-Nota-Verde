@@ -1,0 +1,208 @@
+<article class="tool-card chord-writer glow-hover surface rounded-3xl p-6 sm:p-7">
+  <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">Acordes</span></div>
+  <h3 class="mt-4 text-2xl font-bold">Escribe tu acorde</h3>
+  <p class="mt-2 text-sm">Ingresa un traste por cuerda. Usa 0 al aire y x para silenciar. Escribe juntas las dos cifras de un traste.</p>
+  <div class="zen-layout">
+    <div class="zen-controls">
+  <div class="chord-writer-strings" data-tab-inputs>
+    {['Mi','La','Re','Sol','Si','Mi'].map((note,i) => (
+      <label>
+        <span>{6-i}.ª · {note}</span>
+        <input type="text" maxlength="2" autocomplete="off" spellcheck="false" placeholder="–" aria-label={`Traste en ${6-i}.ª cuerda, ${note}`} />
+        <output aria-hidden="true">—</output>
+      </label>
+    ))}
+  </div>
+    </div>
+    <div class="zen-main">
+  <figure class="writer-board" hidden>
+    <figcaption><strong>Diapasón</strong><span><i class="writer-root"></i> Raíz <i class="writer-note"></i> Otra nota</span></figcaption>
+    <div class="writer-board-grid" role="img"></div>
+  </figure>
+  <div class="chord-writer-result" aria-live="polite">
+    <strong data-chord-name>Completa las seis cuerdas</strong>
+    <p data-chord-notes></p>
+    <p data-chord-detail></p>
+    <p data-chord-alternatives></p>
+  </div>
+    </div>
+    <div class="zen-actions">
+  <div class="chord-writer-actions">
+    <button type="button" data-play-written-chord disabled>Escuchar</button>
+    <button type="button" data-clear-written-chord>Limpiar</button>
+  </div>
+    </div>
+  </div>
+</article>
+
+<style>
+  .chord-writer-strings { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.35rem; margin-block:1rem; }
+  .chord-writer-strings label { display:grid; gap:.3rem; text-align:center; font:700 .75rem monospace; }
+  .chord-writer-strings input { width:100%; min-height:2.75rem; text-align:center; border:1px solid var(--border); border-radius:.55rem; background:var(--surface); font-size:1.1rem; }
+  .chord-writer-strings input:focus-visible { outline:2px solid var(--accent); }
+  .chord-writer-strings input[aria-invalid="true"] { border-color:#ff7390; }
+  .chord-writer-strings output { color:var(--accent); }
+  .writer-board { padding:.45rem .65rem; margin-bottom:.6rem; border:1px solid var(--border); border-radius:.65rem; background:var(--surface); font-size:.75rem; }
+  .writer-board figcaption { display:flex; justify-content:space-between; align-items:center; gap:.25rem; flex-wrap:wrap; margin-bottom:.3rem; }
+  .writer-board figcaption span { display:flex; align-items:center; gap:.3rem; }
+  .writer-board figcaption i { width:.6rem; height:.6rem; border-radius:50%; }
+  .writer-board figcaption i + i { margin-left:.15rem; }
+  .writer-board-grid { display:grid; text-align:center; font:700 .7rem monospace; }
+  .writer-board-grid :global(.writer-cell) { position:relative; display:grid; place-items:center; min-width:0; height:1.18rem; }
+  .writer-board-grid :global(.writer-fret) { background:linear-gradient(var(--border),var(--border)) left center/100% 1px no-repeat; border-right:1px solid var(--border); }
+  .writer-board-grid :global(.writer-marker) { z-index:1; display:grid; place-items:center; border-radius:1rem; min-width:1rem; min-height:1rem; padding:0 .18rem; color:#081822; font-size:.62rem; }
+  .writer-board :global(.writer-root) { background:#b9fa53; }
+  .writer-board :global(.writer-note) { background:#5edbff; }
+  .writer-board-grid :global(.writer-muted) { color:var(--text-muted); }
+  @media (max-width:600px) {
+    :global(.is-tool-zen) .chord-writer-strings { margin-block:.4rem; }
+    :global(.is-tool-zen) .chord-writer-result { min-height:0; }
+    :global(.is-tool-zen) .writer-board-grid :global(.writer-cell) { height:1.05rem; }
+  }
+  .chord-writer-result { min-height:5.25rem; padding:.7rem; background:var(--surface); border:1px solid var(--border); border-radius:.75rem; font-size:.85rem; }
+  .chord-writer-result strong { color:var(--accent); font-size:1.15rem; }
+  .chord-writer-result p:not(:empty) { margin-top:.25rem; }
+  .chord-writer-actions { display:flex; gap:.5rem; margin-top:.65rem; }
+  .chord-writer-actions button { border:1px solid var(--border); border-radius:.5rem; padding:.5rem .85rem; background:var(--surface); font-weight:700; }
+  .chord-writer-actions button:disabled { opacity:.5; }
+</style>
+
+<script is:inline>
+  (() => {
+    const panel = document.querySelector('.chord-writer');
+    const fields = [...panel.querySelectorAll('input')];
+    const outputs = [...panel.querySelectorAll('output')];
+    const name = panel.querySelector('[data-chord-name]');
+    const notes = panel.querySelector('[data-chord-notes]');
+    const detail = panel.querySelector('[data-chord-detail]');
+    const alternatives = panel.querySelector('[data-chord-alternatives]');
+    const board = panel.querySelector('.writer-board');
+    const grid = board.querySelector('.writer-board-grid');
+    const play = panel.querySelector('[data-play-written-chord]');
+    const tuning = [40, 45, 50, 55, 59, 64];
+    const pitches = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+    const octaved = midi => pitches[midi % 12] + (Math.floor(midi / 12) - 1);
+    // Semitone signatures relative to the root, with explicit names for compound intervals.
+    const patterns = [
+      ['', 'mayor', '0 4 7', '1 · 3 · 5'], ['m', 'menor', '0 3 7', '1 · ♭3 · 5'],
+      ['dim', 'disminuido', '0 3 6', '1 · ♭3 · ♭5'], ['aug', 'aumentado', '0 4 8', '1 · 3 · ♯5'],
+      ['sus2', 'suspendido de segunda', '0 2 7', '1 · 2 · 5'], ['sus4', 'suspendido de cuarta', '0 5 7', '1 · 4 · 5'],
+      ['5', 'quinta', '0 7', '1 · 5'],
+      ['6', 'mayor con sexta', '0 4 7 9', '1 · 3 · 5 · 6'], ['m6', 'menor con sexta', '0 3 7 9', '1 · ♭3 · 5 · 6'],
+      ['7', 'séptima dominante', '0 4 7 10', '1 · 3 · 5 · ♭7'], ['maj7', 'séptima mayor', '0 4 7 11', '1 · 3 · 5 · 7'],
+      ['m7', 'menor séptima', '0 3 7 10', '1 · ♭3 · 5 · ♭7'], ['m(maj7)', 'menor con séptima mayor', '0 3 7 11', '1 · ♭3 · 5 · 7'],
+      ['m7♭5', 'semidisminuido', '0 3 6 10', '1 · ♭3 · ♭5 · ♭7'], ['dim7', 'disminuido séptima', '0 3 6 9', '1 · ♭3 · ♭5 · 𝄫7'],
+      ['add9', 'mayor con novena añadida', '0 2 4 7', '1 · 3 · 5 · 9'], ['madd9', 'menor con novena añadida', '0 2 3 7', '1 · ♭3 · 5 · 9'],
+      ['7sus4', 'séptima suspendida', '0 5 7 10', '1 · 4 · 5 · ♭7'],
+      ['9', 'novena dominante', '0 2 4 7 10', '1 · 3 · 5 · ♭7 · 9'], ['maj9', 'novena mayor', '0 2 4 7 11', '1 · 3 · 5 · 7 · 9'],
+      ['m9', 'menor novena', '0 2 3 7 10', '1 · ♭3 · 5 · ♭7 · 9'],
+      ['7♭9', 'séptima con novena bemol', '0 1 4 7 10', '1 · 3 · 5 · ♭7 · ♭9'],
+      ['7♯9', 'séptima con novena sostenida', '0 3 4 7 10', '1 · 3 · 5 · ♭7 · ♯9'],
+      ['11', 'undécima dominante', '0 2 4 5 7 10', '1 · 3 · 5 · ♭7 · 9 · 11'],
+      ['m11', 'menor undécima', '0 2 3 5 7 10', '1 · ♭3 · 5 · ♭7 · 9 · 11'],
+      ['13', 'decimotercera dominante', '0 2 4 7 9 10', '1 · 3 · 5 · ♭7 · 9 · 13'],
+    ].map(([suffix, quality, degrees, formula]) => ({suffix, quality, intervals:degrees.split(' ').map(Number), formula}));
+    let sounding = [];
+    const validFret = value => /^(x|[0-9]{1,2})$/i.test(value);
+    function drawFretboard(frets, root) {
+      const pressed = [...new Set(frets.filter(f => validFret(f) && Number(f) > 0).map(Number))].sort((a,b) => a - b);
+      const first = pressed[0] || 1;
+      const last = pressed.at(-1) || first;
+      const columns = [];
+      if (last - first < 6) {
+        for (let fret = first; fret <= Math.max(last, first + 3); fret++) columns.push(fret);
+      } else {
+        pressed.forEach((fret,i) => {
+          if (i && fret - pressed[i - 1] > 1) columns.push(null);
+          columns.push(fret);
+        });
+      }
+      const header = columns.map(fret => '<span>' + (fret ?? '…') + '</span>').join('');
+      const rows = [];
+      const description = [];
+      for (let i = 5; i >= 0; i--) {
+        const fret = frets[i];
+        const midi = tuning[i] + Number(fret);
+        const marker = validFret(fret) && fret !== 'x'
+          ? '<span class="writer-marker ' + (midi % 12 === root ? 'writer-root' : 'writer-note') + '">' + pitches[midi % 12] + '</span>'
+          : '';
+        const label = (6-i) + '.ª';
+        if (fret === 'x') description.push(label + ' silenciada');
+        else if (marker) description.push(label + ', traste ' + Number(fret) + ', ' + octaved(midi) + (midi % 12 === root ? ', raíz' : ''));
+        const cells = columns.map(position => '<span class="writer-cell writer-fret">' + (position === Number(fret) && marker ? marker : '') + '</span>').join('');
+        rows.push('<span class="writer-cell">' + label + '</span><span class="writer-cell writer-muted">' +
+          (marker && Number(fret) === 0 ? marker : fret === 'x' ? '×' : '') + '</span>' + cells);
+      }
+      grid.style.gridTemplateColumns = '1.5rem 1.5rem repeat(' + columns.length + ',minmax(0,1fr))';
+      grid.innerHTML = '<span></span><span>0/x</span>' + header + rows.join('');
+      grid.setAttribute('aria-label', 'Diapasón. ' + description.join('; '));
+    }
+    function update() {
+      const frets = fields.map(input => input.value.trim().toLowerCase());
+      const filled = frets.filter(Boolean).length;
+      const invalid = frets.some(fret => fret && !validFret(fret));
+      sounding = [];
+      frets.forEach((fret,i) => {
+        const active = validFret(fret) && fret !== 'x';
+        const midi = tuning[i] + Number(fret);
+        if (active) sounding.push(midi);
+        outputs[i].textContent = active ? octaved(midi) : fret === 'x' ? '×' : '—';
+        fields[i].setAttribute('aria-invalid', String(Boolean(fret && !validFret(fret))));
+      });
+      play.disabled = sounding.length === 0;
+      notes.textContent = sounding.length ? 'Notas por cuerda · ' + sounding.map(octaved).join(' · ') : '';
+      detail.textContent = '';
+      alternatives.textContent = '';
+      board.hidden = filled === 0;
+      if (filled) drawFretboard(frets);
+      if (invalid || filled < 6) {
+        name.textContent = invalid ? 'Usa un traste de dos cifras como máximo o x' : filled ? 'Cuerdas completas · ' + filled + '/6' : 'Completa las seis cuerdas';
+        return;
+      }
+      if (!sounding.length) { name.textContent = 'Todas las cuerdas están silenciadas'; return; }
+      const bass = Math.min(...sounding) % 12;
+      const classes = [...new Set(sounding.map(midi => midi % 12))];
+      const matches = [];
+      for (const root of classes) {
+        const intervals = classes.map(pc => (pc - root + 12) % 12).sort((a,b) => a-b).join(' ');
+        for (const pattern of patterns) {
+          const exact = pattern.intervals.join(' ') === intervals;
+          const omitted = !exact && pattern.intervals.length >= 4 && pattern.intervals.includes(7) &&
+            pattern.intervals.filter(i => i !== 7).join(' ') === intervals;
+          if (exact || omitted) matches.push({...pattern,root,omitted});
+        }
+      }
+      matches.sort((a,b) => Number(a.omitted) - Number(b.omitted) || Number(b.root === bass) - Number(a.root === bass));
+      const format = match => pitches[match.root] + match.suffix + (bass !== match.root ? '/' + pitches[bass] : '') + (match.omitted ? ' (sin quinta)' : '');
+      const best = matches[0];
+      if (!best) {
+        name.textContent = classes.length === 1 ? 'Nota ' + pitches[bass] : 'Sin coincidencia en las fórmulas de acordes';
+        detail.textContent = 'Bajo · ' + octaved(Math.min(...sounding));
+        return;
+      }
+      drawFretboard(frets, best.root);
+      name.textContent = format(best);
+      detail.textContent = best.quality + ' · Raíz ' + pitches[best.root] + ' · Bajo ' + octaved(Math.min(...sounding)) + ' · ' +
+        (best.root === bass ? 'Posición fundamental' : 'Bajo distinto de la raíz (inversión)') + ' · ' + best.formula;
+      if (matches.length > 1) alternatives.textContent = 'También puede leerse como ' + matches.slice(1).map(format).join(', ');
+    }
+    fields.forEach(field => {
+      field.addEventListener('input',update);
+      field.addEventListener('paste',event => {
+        const text = event.clipboardData.getData('text').trim();
+        const values = /^[0-9x]{6}$/i.test(text) ? [...text] : text.split(/[\s,-]+/);
+        if (values.length !== 6 || !values.every(validFret)) return;
+        event.preventDefault();
+        fields.forEach((input,i) => { input.value = values[i]; });
+        update();
+      });
+    });
+    play.addEventListener('click',() => window.playPianoChord?.(sounding.map(midi => 440 * 2 ** ((midi - 69) / 12))));
+    panel.querySelector('[data-clear-written-chord]').addEventListener('click',() => {
+      fields.forEach(field => { field.value = ''; });
+      update();
+      fields[0].focus();
+    });
+  })();
+</script>
+
