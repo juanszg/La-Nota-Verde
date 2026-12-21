@@ -185,9 +185,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   :global(:root[data-theme='light'] #note-list .sequence-card) { border-color: color-mix(in srgb, var(--measure-color) 70%, #53685a); background: color-mix(in srgb, var(--measure-color) 12%, #dce7de); }
   :global(:root[data-theme='light'] #note-list .sequence-note-name) { background: color-mix(in srgb, var(--measure-color) 10%, #f4f7f3); color: #14271b; }
   :global(:root[data-theme='light'] #note-list .sequence-note-info) { background: color-mix(in srgb, var(--measure-color) 16%, #d1ded4); color: #1b3022; }
-  :global(:root[data-theme='light'] #note-list .measure-label) { color: color-mix(in srgb, var(--measure-color) 72%, #14271b); }
+  :global(:root[data-theme='light']) .editor-input { border-color: var(--control-border); }
+  :global(:root[data-theme='light']) #bar-warning { color: #754400; }
+  :global(:root[data-theme='light']) #clear-score:hover { color: #a41b35; }
+  :global(:root[data-theme='light'] #note-list :is(.measure-label, .sequence-count)) { color: color-mix(in srgb, var(--measure-color) 40%, #14271b); }
+  :global(:root[data-theme='light'] #note-list .remove-entry) { color: #a41b35; }
+  :global(:root[data-theme='light'] #note-list .remove-entry:hover) { color: #fff; background: #a41b35; }
   :global(:root[data-theme='light'] #note-list .entry-action:not(.remove-entry)) { color: #253e80; border-color: #6682d0; background: #e2eaff; }
-  :global(:root[data-theme='light'] #note-list .entry-action:not(.remove-entry):hover) { color: #fff; border-color: #3158bd; background: #4169cf; }
+  :global(:root[data-theme='light'] #note-list .entry-action:not(.remove-entry):hover) { color: #fff; border-color: #3158bd; background: #3158bd; }
   @media (prefers-reduced-motion: reduce) { #note-list li { transition: none; } }
   @media print {
     :global(body) { background: white !important; color: black !important; }

@@ -279,7 +279,7 @@ function drawList(): void {
     const header = document.createElement('div');
     header.className = 'flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3';
     const countBadge = document.createElement('span');
-    countBadge.className = 'rounded-full bg-[var(--measure-color)]/12 px-3 py-1.5 text-[10px] font-bold text-[var(--measure-color)]';
+    countBadge.className = 'sequence-count rounded-full bg-[var(--measure-color)]/12 px-3 py-1.5 text-[10px] font-bold text-[var(--measure-color)]';
     countBadge.textContent = (index + 1) + '/' + project.events.length;
     header.append(location, countBadge);
     const noteSectionLabel = document.createElement('div');

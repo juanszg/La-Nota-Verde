@@ -120,7 +120,7 @@ const chordColor = (name: string): string => {
         </div>
       </article>
 
-      <article class="tool-card solfege-card glow-hover surface rounded-3xl p-6 sm:p-7 lg:col-start-2 lg:row-start-1">
+      <article class="tool-card solfege-card tool-zen-compact glow-hover surface rounded-3xl p-6 sm:p-7 lg:col-start-2 lg:row-start-1">
         <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">03 / Solfeo</span><span class="text-2xl">♫</span></div><h3 class="mt-5 text-2xl font-bold">Aprende la escala.</h3><p class="mt-2 text-xs leading-6 text-[var(--text-muted)]">Elige una tonalidad y una escala, escucha sus notas y practica cantándolas.</p>
         <div class="zen-layout">
           <div class="zen-controls">
@@ -200,13 +200,25 @@ const chordColor = (name: string): string => {
       </article>
 
       <ChordWriter />
-      <article class="tool-card ear-card glow-hover surface rounded-3xl p-6 sm:p-7">
+      <article class="tool-card ear-card tool-zen-compact glow-hover surface rounded-3xl p-6 sm:p-7">
         <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">04 / Juego de oído</span><span class="text-2xl">耳</span></div>
         <h3 class="mt-5 text-2xl font-bold">¿Qué intervalo escuchas?</h3>
-        <p class="mt-2 min-h-12 text-xs leading-6 text-[var(--text-muted)]">Escucha el piano y reconoce el intervalo. Siempre parte de Do4, asciende y conserva el mismo ritmo para ayudarte a memorizarlo.</p>
+        <p class="mt-2 min-h-12 text-xs leading-6 text-[var(--text-muted)]">Elige un instrumento, escucha las dos notas y reconoce el intervalo. Siempre parte de Do4, asciende y conserva el mismo ritmo para ayudarte a memorizarlo.</p>
         <div class="zen-layout">
           <div class="zen-controls">
-<div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-black/15 p-3"><span class="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Puntuación</span><strong id="ear-score" class="text-xs text-[var(--accent)]" aria-live="polite">0 de 0</strong></div>
+            <div class="ear-score-panel mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-black/15 p-3">
+              <label for="ear-instrument" class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                Instrumento
+                <select id="ear-instrument" class="metro-select">
+                  <option value="piano">Piano</option>
+                  <option value="guitar">Guitarra acústica</option>
+                </select>
+              </label>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Puntuación</span>
+                <strong id="ear-score" class="text-xs text-[var(--accent)]" aria-live="polite">0 de 0</strong>
+              </div>
+            </div>
           </div>
           <div class="zen-main">
 <div class="ear-choices" role="group" aria-label="Elige el intervalo escuchado">{earChoices.map(([value,label,short])=><button type="button" data-ear-answer={value} class="ear-answer"><strong>{short}</strong><span>{label}</span></button>)}</div>
@@ -218,7 +230,7 @@ const chordColor = (name: string): string => {
         </div>
       </article>
 
-      <article class="tool-card rhythm-card glow-hover surface rounded-3xl p-6 sm:p-7">
+      <article class="tool-card rhythm-card tool-zen-compact glow-hover surface rounded-3xl p-6 sm:p-7">
         <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">05 / Reto de ritmo</span><span class="text-2xl">♩</span></div>
         <h3 class="mt-5 text-2xl font-bold">Escucha el patrón.</h3>
         <p class="mt-2 min-h-12 text-xs leading-6 text-[var(--text-muted)]">Sigue el pulso grave y reconoce el ritmo de los golpes agudos en 4/4.</p>
@@ -546,6 +558,10 @@ const chordColor = (name: string): string => {
   .chord-detail-dialog h2.is-playing { animation:chord-title-play .34s ease-out; }
   @keyframes chord-title-pop { from { opacity:0; transform:translateY(16px) scale(.86); } }
   @keyframes chord-title-play { 45% { transform:translateY(-4px) scale(1.025); filter:drop-shadow(0 0 14px rgb(39 217 138 / .45)); } }
+  .chord-detail-dialog.is-light h2 {
+    background: none;
+    color: color-mix(in srgb, var(--chord-card-color, #27d98a) 50%, #102219);
+  }
   .chord-dialog-key-hint { margin:-.8rem 0 1rem; color:#82978a; font-size:.62rem; }
   .chord-dialog-grid { display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr); gap:clamp(1rem,3vw,2.5rem); }
   .chord-dialog-grid h3 { margin:0 0 .8rem; color:#aab9af; font:700 .72rem 'Space Mono',monospace; text-transform:uppercase; }
@@ -578,6 +594,16 @@ const chordColor = (name: string): string => {
   .chord-dialog-play { width:100%; min-height:3.6rem; margin-top:1.3rem; border:1px solid #36db70; border-radius:1.1rem; background:linear-gradient(110deg,#12b45f,#2ee58a); color:#032012; font:700 1rem 'Space Grotesk',sans-serif; box-shadow:0 10px 30px -8px rgb(39 224 123 / .35); transition:transform .25s,box-shadow .25s; }
   .chord-dialog-audio { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
   .chord-dialog-play-alt { border-color:#9b7afa; background:linear-gradient(110deg,#6d3fe0,#b08bff); color:white; box-shadow:0 10px 30px -8px rgb(155 114 255 / .4); }
+  .chord-detail-dialog.is-light .chord-dialog-tab b {
+    color: color-mix(in srgb, var(--cell-color, #102219) 45%, #102219);
+  }
+  .chord-detail-dialog.is-light #chord-dialog-notes li > b {
+    color: color-mix(in srgb, var(--interval-color) 45%, #102219);
+  }
+  .chord-detail-dialog.is-light .chord-dialog-play-alt {
+    color: #251541;
+    background: linear-gradient(110deg, #b897ff, #d8c6ff);
+  }
   .chord-dialog-play:hover { transform:translateY(-2px); box-shadow:0 0 32px rgb(54 219 112 / .4); }
   .chord-detail-dialog.is-light .chord-dialog-board { background:#f4faf6;border-color:#cfe5d7; }
   .chord-detail-dialog.is-light .chord-board-line { stroke:#4b6356;opacity:.56; }
@@ -612,6 +638,10 @@ const chordColor = (name: string): string => {
   @media(max-width:640px){.chord-cheatsheet-list{grid-template-columns:minmax(0,1fr)!important}.solfege-selectors{grid-template-columns:5.25rem minmax(0,1fr)}.solfege-notes{gap:.45rem}.solfege-note{min-height:5.5rem}.chord-root-tabs{gap:.4rem}.chord-root-tabs button{flex:1 0 18%;min-width:2.8rem;padding:.45rem}.chord-root-tabs small{font-size:.6rem}}
   .tool-card h3 { font-family:'Kode Mono',monospace; font-size:clamp(1.85rem,3vw,2.4rem); line-height:1.2; overflow-wrap:anywhere; padding:.5rem .65rem; border-left:3px solid var(--activity-color,var(--accent)); border-radius:0 .7rem .7rem 0; background:linear-gradient(90deg,color-mix(in srgb,var(--activity-color,var(--accent)) 10%,transparent),transparent); box-shadow:-4px 5px 18px rgb(0 0 0 / .16); text-shadow:0 2px 12px color-mix(in srgb,var(--activity-color,var(--accent)) 22%,transparent); }
   .tool-title-accent { color:var(--title-accent,#63b8ff); text-shadow:0 0 16px color-mix(in srgb,var(--title-accent,#63b8ff) 32%,transparent); }
+  :root[data-theme='light'] .tool-title-accent {
+    color: color-mix(in srgb, var(--title-accent, #63b8ff) 55%, #0f2117);
+    text-shadow: none;
+  }
   .tool-typewriter { clip-path:none; width:max-content; max-width:100%; }
   .tool-typewriter.is-typing { animation:tool-type .9s steps(24,end) both; }
   @keyframes tool-type { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
@@ -711,10 +741,13 @@ const chordColor = (name: string): string => {
     display:grid; place-items:center; min-height:2.05rem; border-radius:.45rem; color:#f7fcff;
     background:rgb(7 16 28 / .62); box-shadow:inset 0 1px rgb(255 255 255 / .2); font:700 .8rem monospace;
   }
-  :root[data-theme='light'] .chord-cheatsheet-card { --glass-base:#f8fbff; }
+  :root[data-theme='light'] .chord-cheatsheet-card { --glass-base:var(--surface-raised); }
   :root[data-theme='light'] .chord-cheatsheet-card b { color:#12263a; text-shadow:none; }
   :root[data-theme='light'] .chord-fret-cell { color:#12263a; background:rgb(255 255 255 / .68); }
   :root[data-theme='light'] #chord-cheatsheet-description { color:#355b45; }
+  :root[data-theme='light'] :is(.chord-note-filter, .metro-select, .tool-zen-button, .tab-strings input) {
+    border-color: var(--control-border);
+  }
   .metro-adjust { min-height:2.4rem; min-width:3.2rem; border:1px solid rgb(99 245 140 / .26); border-radius:.7rem; background:var(--control-surface); padding:.5rem .8rem; color:var(--text-primary); font-size:.75rem; font-weight:800; transition:transform .18s,border-color .18s,background .18s,box-shadow .18s; }
   .metro-adjust:hover { transform:translateY(-2px); border-color:var(--accent); background:rgb(99 245 140 / .1); box-shadow:0 0 16px rgb(99 245 140 / .14); }
   .metro-label { display:grid; gap:.45rem; color:var(--text-muted); font-size:.65rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
@@ -873,13 +906,73 @@ const chordColor = (name: string): string => {
     const AudioEngine=window.AudioContext||window.webkitAudioContext;
     const intervals=[{semitones:0,name:'unísono'},{semitones:1,name:'segunda menor'},{semitones:2,name:'segunda mayor'},{semitones:3,name:'tercera menor'},{semitones:4,name:'tercera mayor'},{semitones:5,name:'cuarta justa'},{semitones:6,name:'tritono'},{semitones:7,name:'quinta justa'},{semitones:8,name:'sexta menor'},{semitones:9,name:'sexta mayor'},{semitones:10,name:'séptima menor'},{semitones:11,name:'séptima mayor'},{semitones:12,name:'octava justa'}];
     const earAnswers=[...document.querySelectorAll('.ear-answer')],earFeedback=document.querySelector('#ear-feedback'),earNext=document.querySelector('#ear-next'),earScore=document.querySelector('#ear-score');
-    let currentInterval,earAttempts=0,earCorrect=0,earContext,earVersion=0;
+    const earInstrument=document.querySelector('#ear-instrument');
+    let currentInterval,earAttempts=0,earCorrect=0,earContext,earVersion=0,guitarSampleData;
     const closeAudio=ctx=>{if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});};
     const resetAnswers=buttons=>buttons.forEach(button=>{button.disabled=false;button.classList.remove('is-correct','is-wrong');button.setAttribute('aria-pressed','false');});
-    const newInterval=()=>{earVersion++;closeAudio(earContext);earContext=null;currentInterval=intervals[Math.floor(Math.random()*intervals.length)];earFeedback.textContent='Referencia fija: Do4 → segunda nota. Escucha y elige el intervalo.';earNext.classList.add('hidden');resetAnswers(earAnswers);};
+    const stopInterval = () => {
+      earVersion++;
+      closeAudio(earContext);
+      earContext = null;
+    };
+    const newInterval=()=>{stopInterval();currentInterval=intervals[Math.floor(Math.random()*intervals.length)];earFeedback.textContent='Referencia fija: Do4 → segunda nota. Escucha y elige el intervalo.';earNext.classList.add('hidden');resetAnswers(earAnswers);};
     const pianoTone=(ctx,frequency,start)=>{[1,2,3,4,5].forEach((partial,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.setValueAtTime(frequency*partial,start);gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime([.18,.055,.025,.012,.005][i],start+.008);gain.gain.exponentialRampToValueAtTime(.025/(i+1),start+.18);gain.gain.exponentialRampToValueAtTime(.0001,start+.7);osc.connect(gain).connect(ctx.destination);osc.start(start);osc.stop(start+.72);});};
-    const playInterval=async()=>{if(!AudioEngine){earFeedback.textContent='Tu navegador no dispone de audio. Prueba con otro navegador.';return;}const version=++earVersion;closeAudio(earContext);const ctx=earContext=new AudioEngine();await ctx.resume();if(version!==earVersion)return;const start=ctx.currentTime+.06,first=261.625565;pianoTone(ctx,first,start);pianoTone(ctx,first*2**(currentInterval.semitones/12),start+.8);};
-    document.querySelector('#ear-play').addEventListener('click',()=>playInterval().catch(()=>{earFeedback.textContent='No se pudo iniciar el piano. Pulsa escuchar para reintentar.';}));earNext.addEventListener('click',newInterval);
+    const loadGuitarSample = async ctx => {
+      guitarSampleData ??= fetch('/audio/guitar/nylon-c4.wav').then(response => {
+        if (!response.ok) throw Error('No se pudo cargar la muestra de guitarra.');
+        return response.arrayBuffer();
+      }).catch(error => {
+        guitarSampleData = null;
+        throw error;
+      });
+      return ctx.decodeAudioData((await guitarSampleData).slice(0));
+    };
+    const guitarTone = (ctx, buffer, semitones, start) => {
+      const voice = ctx.createBufferSource(), volume = ctx.createGain();
+      voice.buffer = buffer;
+      voice.loop = true;
+      // Loop points and tuning correction for the SONiVOX nylon sample.
+      voice.loopStart = 1099 / 22050;
+      voice.loopEnd = 1184 / 22050;
+      voice.playbackRate.value = 2 ** ((semitones + .12) / 12);
+      volume.gain.setValueAtTime(.001, start);
+      volume.gain.exponentialRampToValueAtTime(.62, start + .004);
+      volume.gain.exponentialRampToValueAtTime(.16, start + .22);
+      volume.gain.exponentialRampToValueAtTime(.001, start + .7);
+      voice.connect(volume).connect(ctx.destination);
+      voice.start(start);
+      voice.stop(start + .72);
+    };
+    const playInterval = async () => {
+      if (!AudioEngine) {
+        earFeedback.textContent = 'Tu navegador no dispone de audio. Prueba con otro navegador.';
+        return;
+      }
+      stopInterval();
+      const version = earVersion;
+      try {
+        const ctx = earContext = new AudioEngine();
+        const [, guitar] = await Promise.all([
+          ctx.resume(),
+          earInstrument.value === 'guitar' ? loadGuitarSample(ctx) : null,
+        ]);
+        if (version !== earVersion) return;
+        const start = ctx.currentTime + .06;
+        const offsets = [0, currentInterval.semitones];
+        offsets.forEach((semitones, index) => {
+          const onset = start + index * .8;
+          if (guitar) guitarTone(ctx, guitar, semitones, onset);
+          else pianoTone(ctx, 261.625565 * 2 ** (semitones / 12), onset);
+        });
+      } catch {
+        if (version !== earVersion) return;
+        stopInterval();
+        earFeedback.textContent = 'No se pudo reproducir el instrumento. Pulsa Escuchar para reintentar.';
+      }
+    };
+    document.querySelector('#ear-play').addEventListener('click', playInterval);
+    earInstrument.addEventListener('change', stopInterval);
+    earNext.addEventListener('click', newInterval);
     earAnswers.forEach(button=>button.addEventListener('click',()=>{if(button.disabled)return;earAttempts++;const correct=Number(button.dataset.earAnswer)===currentInterval.semitones;if(correct)earCorrect++;earScore.textContent=`${earCorrect} de ${earAttempts}`;earFeedback.textContent=`${correct?'¡Correcto!':'Esta vez era'} ${currentInterval.name}: ${currentInterval.semitones} semitonos. Puedes volver a escucharlo.`;button.classList.add(correct?'is-correct':'is-wrong');button.setAttribute('aria-pressed','true');earAnswers.forEach(answer=>{answer.disabled=true;if(Number(answer.dataset.earAnswer)===currentInterval.semitones)answer.classList.add('is-correct');});earNext.classList.remove('hidden');}));
     newInterval();
     const patterns=[{id:'quarter',name:'negras',hits:[0,4,8,12]},{id:'eighth',name:'corcheas',hits:[0,2,4,6,8,10,12,14]},{id:'sixteenth',name:'semicorcheas',hits:Array.from({length:16},(_,i)=>i)},{id:'half',name:'blancas',hits:[0,8]},{id:'dotted',name:'corchea con puntillo y semicorchea',hits:[0,3,4,7,8,11,12,15]},{id:'syncopated',name:'síncopa',hits:[0,6,8,14]},{id:'offbeat',name:'contratiempo',hits:[2,6,10,14]},{id:'rests',name:'golpes con silencios',hits:[0,4,12]}];
@@ -954,6 +1047,7 @@ const chordColor = (name: string): string => {
   :root[data-theme='light'] .ear-card { --accent:#00677e; --activity-color:#06b6d4; --border:rgb(0 103 126 / .4); }
   :root[data-theme='light'] .rhythm-card { --accent:#924600; --activity-color:#e97700; --border:rgb(163 84 0 / .4); }
   :root[data-theme='light'] .ear-card .tool-title-accent { color:#00677e; }
+  :root[data-theme='light'] .ear-score-panel { background: #edf7f8; }
   :root[data-theme='light'] .rhythm-card .tool-title-accent { color:#995100; }
   :root[data-theme='light'] .rhythm-answer svg { color:#a94a00; }
   :root[data-theme='light'] .rhythm-answer:nth-child(even) svg { color:#956000; }
@@ -1018,6 +1112,9 @@ const chordColor = (name: string): string => {
 .metro-haptic-info { text-align:center; color:var(--text-muted); font-size:.7rem; }
 :root[data-theme='light'] .metronome-card { --activity-color:#8d43e8; --accent:#653098; --border:rgb(101 48 152 / .4); }
 :root[data-theme='light'] .metronome-card .tool-title-accent { color:#7535aa; }
+:root[data-theme='light'] .metronome-card #metro-toggle {
+  background: linear-gradient(115deg, #612bb7, #7845c5);
+}
 
   .tuner-strings { margin:1rem 0; min-width:0; }
   .tuner-strings legend { font-size:.83rem; font-weight:700; margin-bottom:.5rem; }
@@ -1246,5 +1343,93 @@ const chordColor = (name: string): string => {
     #herramientas .rhythm-card.is-tool-zen .rhythm-choices { grid-template-columns:repeat(4,minmax(0,1fr)); }
     #herramientas .rhythm-card.is-tool-zen .rhythm-pulse { margin-top:.6rem; }
     #herramientas .rhythm-card.is-tool-zen #rhythm-feedback { min-height:0; }
+  }
+
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+    #herramientas .tool-card.tool-zen-compact.is-tool-zen {
+      --zen-content-width:70vw;
+      padding:.85rem 0 1rem !important;
+      scrollbar-gutter:stable both-edges;
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen::after {
+      position:fixed;
+      inset:0;
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen > :not(.tool-zen-button, dialog) {
+      width:var(--zen-content-width);
+      max-width:100%;
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen > .tool-zen-button {
+      float:none;
+      top:.85rem;
+      min-height:2.65rem;
+      margin:0 max(0px, (100% - var(--zen-content-width)) / 2) -2.65rem auto;
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen > div:first-of-type {
+      min-height:2.65rem;
+      padding-inline-end:7.5rem;
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen > h3 {
+      margin-block:.45rem;
+      font-size:clamp(1.6rem,2.5vw,2.25rem);
+      text-align:left;
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen > p {
+      min-height:0;
+      margin-top:.35rem;
+      text-align:left;
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen .zen-layout {
+      display:grid;
+      grid-template: auto auto auto / minmax(0,1fr);
+      gap:.75rem;
+      margin-block:.75rem 0;
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen .zen-layout > div {
+      display:block;
+      grid-area:auto;
+      min-width:0;
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen .zen-layout > div > * { max-width:none; }
+    #herramientas .tool-zen-compact.is-tool-zen .zen-layout > div > :first-child { margin-top:0; }
+    #herramientas .tool-zen-compact.is-tool-zen .zen-actions { padding:0; }
+    #herramientas .tool-zen-compact.is-tool-zen .zen-controls { padding:.65rem .8rem; }
+
+    #herramientas .tool-zen-compact.is-tool-zen .ear-choices {
+      grid-template-columns:repeat(7,minmax(0,1fr));
+    }
+    #herramientas .tool-zen-compact.is-tool-zen .rhythm-choices {
+      grid-template-columns:repeat(4,minmax(0,1fr));
+    }
+    #herramientas .tool-zen-compact.is-tool-zen .solfege-notes {
+      grid-template-columns:repeat(8,minmax(0,1fr));
+    }
+
+    #herramientas .tool-zen-compact.is-tool-zen :is(.ear-answer,.rhythm-answer,.solfege-note) {
+      min-height:clamp(3.25rem,8vh,4.75rem);
+      padding:.45rem .35rem;
+      gap:.25rem;
+    }
+    #herramientas .tool-zen-compact.is-tool-zen .rhythm-answer strong { max-width:none; }
+    #herramientas .tool-zen-compact.is-tool-zen .rhythm-answer svg { width:1.35rem; height:1.5rem; }
+    #herramientas .tool-zen-compact.is-tool-zen .solfege-note strong { font-size:1.35rem; }
+    #herramientas .tool-zen-compact.is-tool-zen .solfege-selectors select { min-height:2.5rem; }
+    #herramientas .tool-zen-compact.is-tool-zen #solfege-notes + div { margin-top:.65rem; }
+    #herramientas .tool-zen-compact.is-tool-zen .solfege-piano.hidden { display:none; }
+    #herramientas .tool-zen-compact.is-tool-zen .piano-key { min-height:3.75rem; }
+
+    #herramientas .tool-zen-compact.is-tool-zen :is(#ear-feedback,#rhythm-feedback,#solfege-hint) {
+      margin-top:.5rem;
+      min-height:1.25rem;
+    }
   }
 </style>
