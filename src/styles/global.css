@@ -182,3 +182,40 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); }
 .site-chrome #theme-toggle { color:#e6ffef; }
 #contenido, #app-footer { transition:padding-left .3s ease; }
 #app-footer { position:relative; z-index:1; background:var(--surface); }
+
+/* Keep fullscreen and focus immediate; ease the visible content into place. */
+@media (prefers-reduced-motion: no-preference) {
+  .fretboard-panel.is-zen-mode > :not(button, dialog) {
+    animation: zen-content-enter 300ms cubic-bezier(.2,.7,.25,1);
+  }
+
+  .fretboard-panel.zen-used:not(.is-zen-mode) {
+    animation: zen-return 200ms ease-out;
+  }
+}
+
+@keyframes zen-content-enter {
+  from { opacity: .45; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes zen-return {
+  from { opacity: .65; translate: 0 -4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zen-morph-card { view-transition-name: zen-card; }
+
+  html.zen-morph::view-transition-group(zen-card) {
+    z-index: 1;
+    animation-duration: 380ms;
+    animation-timing-function: cubic-bezier(.22,.72,.18,1);
+  }
+  html.zen-morph::view-transition-old(zen-card),
+  html.zen-morph::view-transition-new(zen-card) {
+    height: 100%;
+    width: 100%;
+    object-fit: fill;
+    animation-duration: 380ms;
+  }
+}

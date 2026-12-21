@@ -990,13 +990,113 @@ const chordColor = (name: string): string => {
 </script>
 <script is:inline>
   (()=>{
-    let active=null,previousOverflow='',previousFocus=null;
-    const cards=[...document.querySelectorAll('#herramientas .tool-card')];
-    const sync=()=>cards.forEach(card=>{const on=card===active,button=card.querySelector('.tool-zen-button');button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label',on?'Salir de Modo Zen':'Abrir Modo Zen');button.querySelector('span').textContent=on?'Salir':'Zen';});
-    const reset=()=>{if(!active)return;active.classList.remove('is-tool-zen');active=null;document.body.style.overflow=previousOverflow;document.documentElement.classList.remove('tool-zen-open');sync();previousFocus?.focus({preventScroll:true});};
-    const exit=async()=>{if(document.fullscreenElement===active){try{await document.exitFullscreen();}catch{reset();}}else reset();};
-    cards.forEach(card=>{const button=document.createElement('button');button.type='button';button.className='tool-zen-button';button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>Zen</span>';button.setAttribute('aria-pressed','false');button.setAttribute('aria-label','Abrir Modo Zen');card.prepend(button);button.addEventListener('click',async()=>{if(active===card){await exit();return;}previousFocus=button;previousOverflow=document.body.style.overflow;active=card;card.scrollTop=0;card.classList.add('is-tool-zen');document.body.style.overflow='hidden';document.documentElement.classList.add('tool-zen-open');sync();try{if(card.requestFullscreen)await card.requestFullscreen();}catch{/* CSS fullscreen keeps Zen available on iOS. */}if(active===card)button.focus({preventScroll:true});});});
-    document.addEventListener('fullscreenchange',()=>{if(active&&!document.fullscreenElement)reset();});
+    let active = null;
+    let opening;
+    let closing = false;
+    let ownsFullscreen = false;
+    let previousOverflow, previousFocus, pageX, pageY;
+    const root = document.documentElement;
+    const cards = [...document.querySelectorAll('#herramientas .tool-card')];
+
+    async function morph(card, update, returning) {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        update();
+        return;
+      }
+      if (document.startViewTransition) {
+        // A shared name lets the browser interpolate the same card across both layouts.
+        card.classList.add('zen-morph-card');
+        root.classList.add('zen-morph');
+        try {
+          const transition = document.startViewTransition(update);
+          await transition.finished;
+        } finally {
+          card.classList.remove('zen-morph-card');
+          root.classList.remove('zen-morph');
+        }
+        return;
+      }
+      const from = card.getBoundingClientRect();
+      update();
+      const to = card.getBoundingClientRect();
+      if (!card.animate || !to.width || !to.height) return;
+      const animation = card.animate([
+        { transformOrigin: '0 0', translate: `${from.left - to.left}px ${from.top - to.top}px`, scale: `${from.width / to.width} ${from.height / to.height}` },
+        { transformOrigin: '0 0', translate: '0 0', scale: '1 1' },
+      ], { duration: returning ? 300 : 380, easing: 'cubic-bezier(.22,.72,.18,1)' });
+      await animation.finished.catch(() => {});
+    }
+
+    function setButton(button, on) {
+      button.setAttribute('aria-pressed', String(on));
+      button.setAttribute('aria-label', on ? 'Salir de Modo Zen' : 'Abrir Modo Zen');
+      button.querySelector('span').textContent = on ? 'Salir' : 'Zen';
+    }
+
+    async function open(card, button) {
+      // Keep the source page visible around the expanding card, including in native fullscreen.
+      if (!document.fullscreenElement && root.requestFullscreen) {
+        try {
+          await root.requestFullscreen();
+          ownsFullscreen = document.fullscreenElement === root;
+        } catch { /* The fixed Zen layout also works without native fullscreen. */ }
+      }
+      window.scrollTo({ left: pageX, top: pageY, behavior: 'instant' });
+      await morph(card, () => {
+        document.body.style.overflow = 'hidden';
+        card.classList.add('is-tool-zen');
+        card.scrollTop = 0;
+        root.classList.add('tool-zen-open');
+        setButton(button, true);
+        button.focus({ preventScroll: true });
+      }, false);
+    }
+
+    async function exit() {
+      if (!active || closing) return;
+      closing = true;
+      const card = active;
+      try {
+        await opening;
+        if (ownsFullscreen && document.fullscreenElement === root) {
+          await document.exitFullscreen().catch(() => {});
+        }
+        await morph(card, () => {
+          card.classList.remove('is-tool-zen');
+          root.classList.remove('tool-zen-open');
+          document.body.style.overflow = previousOverflow;
+          setButton(previousFocus, false);
+          window.scrollTo({ left: pageX, top: pageY, behavior: 'instant' });
+          previousFocus.focus({ preventScroll: true });
+        }, true);
+      } finally {
+        active = null;
+        closing = false;
+        ownsFullscreen = false;
+      }
+    }
+
+    cards.forEach(card => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tool-zen-button';
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>Zen</span>';
+      setButton(button, false);
+      card.prepend(button);
+      button.addEventListener('click', () => {
+        if (active === card) { exit(); return; }
+        if (active) return;
+        active = card;
+        previousFocus = button;
+        previousOverflow = document.body.style.overflow;
+        pageX = window.scrollX;
+        pageY = window.scrollY;
+        opening = open(card, button);
+      });
+    });
+    document.addEventListener('fullscreenchange', () => {
+      if (ownsFullscreen && !document.fullscreenElement) exit();
+    });
     document.addEventListener('keydown',event=>{if(!active||document.querySelector('dialog[open]'))return;if(event.key==='Escape'){event.preventDefault();exit();}if(event.key==='Tab'){const focusable=[...active.querySelectorAll('button,a[href],select,input,[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length);const first=focusable[0],last=focusable.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}}});
   })();
 </script>

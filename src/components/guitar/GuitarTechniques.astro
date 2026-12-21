@@ -1,0 +1,97 @@
+---
+import { guitarTechniques } from '../../data/guitar';
+import Icon from '../../icons/Icon.astro';
+const strings = ['Mi', 'Si', 'Sol', 'Re', 'La', 'Mi'];
+const openMidi = [64, 59, 55, 50, 45, 40];
+---
+{guitarTechniques.map(lesson => (
+  <section id={lesson.id} data-guitar-section class="technique" aria-labelledby={`title-${lesson.id}`} tabindex="-1">
+    <div class="lesson-copy">
+      <h2 id={`title-${lesson.id}`}><Icon name={lesson.icon} size={32} />{lesson.label}</h2>
+      <h3>{lesson.subtitle}</h3>
+      <p>{lesson.theory}</p>
+      <h3 class="practice-heading"><Icon name="note" size={17} /> Práctica</h3>
+      <ul>{lesson.practice.map(instruction => <li>{instruction}</li>)}</ul>
+      <p class="listen"><Icon name="wave" size={20} /><span><strong>Qué escuchar</strong>{lesson.check}</span></p>
+    </div>
+    <figure class="study" style={`--steps:${lesson.steps.length}`}>
+      <figcaption>
+        <div><small>Tablatura · {lesson.string}.ª cuerda</small><strong>{lesson.notation}</strong></div>
+        <button class="play-example" type="button" aria-pressed="false" aria-label={`Escuchar ejemplo de ${lesson.label} con guitarra acústica`}>
+          <span class="play-symbol" aria-hidden="true">▶</span><span class="play-label">Escuchar ejemplo</span>
+        </button>
+      </figcaption>
+      <div class="staff" aria-label="Tablatura en afinación estándar">
+        {strings.map((note, index) => (
+          <div class="string-row">
+            <span class="study-string">{`${index + 1}ª · ${note}`}</span>
+            <div class="wire">
+              {index + 1 === lesson.string && lesson.steps.map((step, i) => (
+                <button type="button" data-tip={step.tip} data-midi={openMidi[index] + step.fret}
+                  aria-pressed={i === 0 ? 'true' : 'false'} aria-label={`Paso ${i + 1}: ${step.note}, ${step.tab}`}>{step.tab}</button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <div class="pitch-row"><span>Nota</span><div>{lesson.steps.map(step => <b>{step.note}</b>)}</div></div>
+      </div>
+      <p class="key">{lesson.key}</p>
+      <p class="prompt">Selecciona una cifra para ver el movimiento.</p>
+      <p class="step-tip" aria-live="polite">{lesson.steps[0].tip}</p>
+    </figure>
+  </section>
+))}
+<style>
+  @font-face { font-family:'Josefin Slab'; src:url('/type/josefin-slab/bold.ttf') format('truetype'); font-weight:700; font-style:normal; font-display:swap; }
+  .technique {
+    --tint:#89e8bf; --deep:#105539; --paper:#12261d; --type:#effbf3; --soft:#c2d5c9; --line:#658975;
+    --brick:linear-gradient(rgb(6 14 11 / .79),rgb(6 14 11 / .88)),url('/images/brick-dark.webp');
+    display:grid; gap:clamp(1.5rem,3vw,3rem); margin-top:1.5rem; padding:clamp(1.15rem,3vw,2.6rem);
+    background-color:var(--surface-raised); background-image:var(--brick); background-position:center; background-size:auto, 48rem;
+    border:1px solid var(--border); border-top:3px solid var(--tint); border-radius:1.25rem;
+  }
+  #slides { --tint:#ffca81; --deep:#703b0a; }
+  #tapping { --tint:#d7bbff; --deep:#56357b; }
+  :global(:root[data-theme='light']) .technique {
+    --brick:linear-gradient(rgb(255 253 247 / .88),rgb(255 253 247 / .94)),url('/images/brick-light.webp');
+    --paper:#fffefa; --type:#182b23; --soft:#435c50; --line:#819989;
+  }
+  @media(min-width:900px) { .technique { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; } }
+  h2 { display:inline-flex; align-items:center; gap:.65rem; padding:.45rem .95rem .35rem; background:var(--tint); color:#14251e;
+    border:1px solid var(--deep); border-radius:.55rem; box-shadow:4px 4px 0 var(--deep);
+    font:700 clamp(2.1rem,4vw,3.35rem)/1 'Josefin Slab',Georgia,serif; transition:transform .22s,box-shadow .22s; }
+  @media (hover:hover) and (prefers-reduced-motion:no-preference) { h2:hover { transform:translateY(-3px); box-shadow:5px 7px 0 var(--deep); } }
+  h3 { font-weight:750; font-size:1.1rem; margin:1.4rem 0 .45rem; }
+  .lesson-copy :is(p,li) { color:var(--text-muted); font-size:.86rem; line-height:1.7; }
+  .practice-heading,.listen { display:flex; align-items:center; gap:.65rem; }
+  ul { list-style:disc; padding-left:1.3rem; }
+  li + li { margin-top:.32rem; }
+  li::marker { color:var(--accent); }
+  .listen { align-items:flex-start; margin-top:1.2rem; padding:.85rem 1rem; border-left:3px solid var(--tint); background:var(--surface-raised); border-radius:0 .65rem .65rem 0; }
+  .listen :global(svg) { flex:none; margin-top:.2rem; }
+  .listen strong { display:block; color:var(--text-primary); }
+  .study { margin:0; min-width:0; padding:clamp(.9rem,2vw,1.5rem); border-radius:1rem; color:var(--type); background:var(--paper);
+    border:1px solid var(--line); box-shadow:0 .6rem 1.6rem rgb(0 0 0 / .13); }
+  figcaption { display:flex; flex-wrap:wrap; gap:.8rem; align-items:center; justify-content:space-between; }
+  figcaption small { color:var(--soft); font-size:.75rem; }
+  figcaption strong { display:block; font-size:1.45rem; letter-spacing:.04em; }
+  .play-example { display:inline-flex; align-items:center; gap:.55rem; min-height:2.75rem; padding:.55rem .85rem; border:1px solid var(--deep); border-radius:2rem;
+    background:var(--tint); color:#15251d; font-size:.8rem; font-weight:700; cursor:pointer; }
+  button:focus-visible { outline:2px solid var(--type); outline-offset:2px; }
+  .staff { margin:1rem 0; padding-block:.65rem; border-block:1px solid var(--line); }
+  .string-row,.pitch-row { display:grid; grid-template-columns:3.5rem minmax(0,1fr); align-items:center; }
+  .study-string,.pitch-row { font-size:.69rem; color:var(--soft); }
+  .wire,.pitch-row div { display:grid; grid-template-columns:repeat(var(--steps),minmax(0,1fr)); justify-items:center; align-items:center; }
+  .wire { min-height:1.55rem; background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat; }
+  .wire button { min-width:1.8rem; min-height:2.15rem; padding:.1rem; border-radius:.45rem; border:1px solid var(--line); color:var(--type); background:var(--paper); font-weight:700; cursor:pointer; }
+  .wire button[aria-pressed=true] { background:var(--tint); color:#13221a; border-color:var(--deep); }
+  .wire button.is-sounding { box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--type); }
+  .pitch-row { margin-top:.4rem; }
+  .pitch-row b.is-sounding { color:var(--type); text-decoration:underline; text-underline-offset:.2em; }
+  .key,.prompt { color:var(--soft); font-size:.73rem; line-height:1.6; }
+  .prompt { margin-top:.8rem; }
+  .step-tip { margin-top:.35rem; color:var(--type); font-size:.82rem; line-height:1.55; min-height:3.1em; }
+</style>
+<script>
+  import '../../scripts/guitar-techniques';
+</script>

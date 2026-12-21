@@ -1,0 +1,59 @@
+---
+import Icon from '../../icons/Icon.astro';
+import { guitarSections } from '../../data/guitar';
+---
+<nav class="guitar-rail" aria-label="Secciones de guitarra">
+  {guitarSections.map(({ id, label, icon }) => (
+    <a href={`#${id}`} title={label} aria-label={label} data-no-page-transition><Icon name={icon} /></a>
+  ))}
+</nav>
+<details class="guitar-index">
+  <summary aria-label="Secciones de guitarra" title="Secciones de guitarra"><Icon name="frets" /></summary>
+  <nav aria-label="Secciones de guitarra">
+    {guitarSections.map(({ id, label, icon }) => (
+      <a href={`#${id}`} data-no-page-transition><Icon name={icon} size={18} />{label}</a>
+    ))}
+  </nav>
+</details>
+<style>
+  .guitar-rail { display:none; }
+  .guitar-index summary, .guitar-rail a {
+    display:grid; place-items:center; width:2.5rem; height:2.5rem; flex:none;
+    cursor:pointer; border-radius:.65rem; color:white;
+  }
+  summary::-webkit-details-marker { display:none; }
+  .guitar-index nav {
+    position:absolute; right:.75rem; top:calc(100% - .25rem); width:min(23rem,calc(100% - 1.5rem));
+    max-height:calc(100dvh - 5rem); overflow:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    padding:.5rem; border:1px solid #41795a; border-radius:.9rem; background:#113923;
+    box-shadow:0 .75rem 2rem #0004;
+  }
+  .guitar-index a { display:flex; align-items:center; gap:.6rem; min-height:2.75rem; padding:.55rem; border-radius:.5rem; font-size:.78rem; }
+  .guitar-index a :global(svg) { flex:none; }
+  :is(a,summary):hover, .guitar-index[open] summary { background:#ffffff26; }
+  :is(a,summary):focus-visible { outline:2px solid white; outline-offset:-2px; }
+  @media(min-width:1280px) {
+    .guitar-index { display:none; }
+    .guitar-rail { position:absolute; left:calc(50% + 6rem); right:6rem; display:flex; align-items:center; gap:.125rem; padding-left:.65rem; border-left:1px solid #ffffff45; overflow-x:auto; }
+  }
+</style>
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.guitar-index');
+  function openReadingGuide() {
+    if (location.hash === '#lectura') document.querySelector<HTMLDetailsElement>('#lectura')?.setAttribute('open', '');
+  }
+  openReadingGuide();
+  window.addEventListener('hashchange', openReadingGuide);
+  document.addEventListener('click', event => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest('a[href="#lectura"]');
+    if (link) document.querySelector<HTMLDetailsElement>('#lectura')?.setAttribute('open', '');
+    if (menu?.open && (!menu.contains(event.target) || event.target.closest('a'))) menu.open = false;
+  });
+  menu?.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    }
+  });
+</script>
