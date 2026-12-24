@@ -52,6 +52,56 @@ export const guitarTechniques = [
       { tab: 'p5', fret: 5, note: 'La', tip: 'Haz lo mismo al soltar el meñique del 8. El índice sigue pisando el La del 5.' },
     ],
   },
+  {
+    id: 'hammer-ons', label: 'Hammer-ons', icon: 'hammer', string: 2,
+    subtitle: 'Sube de nota con un golpe de dedo',
+    theory: 'El hammer-on es un ligado ascendente. Después de pulsar la primera nota, un dedo de la mano que pisa golpea un traste más alto para hacer sonar la segunda.',
+    notation: '5h7h8', key: 'h = ligado ascendente',
+    practice: [
+      'Pulsa el traste 5 de la segunda cuerda con el índice apoyado.',
+      'Golpea el 7 con el anular y luego el 8 con el meñique. Pisa justo detrás de cada traste y mantén el índice apoyado.',
+      'Toca una sola vez con la púa y procura que las tres notas duren lo mismo.',
+    ],
+    check: 'Escucha Mi, Fa♯ y Sol. Las notas ligadas deben sonar con claridad aunque no vuelvas a pulsar.',
+    steps: [
+      { tab: '5', fret: 5, note: 'Mi', tip: 'Pisa el traste 5 con el índice y pulsa la segunda cuerda.' },
+      { tab: 'h7', fret: 7, note: 'Fa♯', tip: 'Golpea el traste 7 con el anular mientras el índice sigue apoyado.' },
+      { tab: 'h8', fret: 8, note: 'Sol', tip: 'Golpea el traste 8 con el meñique y deja que la nota suene.' },
+    ],
+  },
+  {
+    id: 'pull-offs', label: 'Pull-offs', icon: 'pull', string: 2,
+    subtitle: 'Baja de nota al soltar el dedo',
+    theory: 'El pull-off es un ligado descendente. Al retirar un dedo, roza ligeramente la cuerda para que siga vibrando sobre el traste inferior que ya tienes pisado.',
+    notation: '8p7p5', key: 'p = ligado descendente',
+    practice: [
+      'Prepara los trastes 5, 7 y 8 de la segunda cuerda con índice, anular y meñique.',
+      'Pulsa el 8 y retira el meñique con un roce ligero para que suene el 7.',
+      'Retira el anular del mismo modo. Mantén el índice en el 5 hasta el final.',
+    ],
+    check: 'Escucha Sol, Fa♯ y Mi. Si una nota se apaga, comprueba que el traste de destino siga bien pisado.',
+    steps: [
+      { tab: '8', fret: 8, note: 'Sol', tip: 'Pulsa con los tres dedos preparados. Al inicio debe sonar el traste 8.' },
+      { tab: 'p7', fret: 7, note: 'Fa♯', tip: 'Suelta el meñique con un roce leve para que suene el traste 7.' },
+      { tab: 'p5', fret: 5, note: 'Mi', tip: 'Retira el anular con el mismo gesto. Deja el índice apoyado en el traste 5.' },
+    ],
+  },
+  {
+    id: 'vibrato', label: 'Vibrato', icon: 'vibrato', string: 3,
+    subtitle: 'Dale movimiento a una nota sostenida',
+    theory: 'El vibrato de guitarra varía ligeramente la altura de una nota sostenida. Estira y suelta la cuerda con un movimiento pequeño y regular, volviendo a la altura original en cada ciclo.',
+    notation: '7~~~~', key: '~ = aplicar vibrato a la nota que ya está sonando',
+    practice: [
+      'Pulsa el traste 7 de la tercera cuerda con el anular y deja sonar un Re estable durante un pulso.',
+      'Mueve la muñeca suavemente para estirar y devolver la cuerda varias veces, sin volver a pulsarla.',
+      'Mantén un recorrido corto y parejo. Prueba al 50% para distinguir cada oscilación.',
+    ],
+    check: 'Primero oirás un Re estable y luego esa misma nota con vibrato. La altura debe volver al Re en cada oscilación.',
+    steps: [
+      { tab: '7', fret: 7, note: 'Re', tip: 'Pulsa la tercera cuerda en el traste 7 y deja sonar el Re estable.' },
+      { tab: '~', fret: 7, note: 'Re', tip: 'Sin cambiar de traste, estira y suelta la cuerda en ciclos cortos y regulares.' },
+    ],
+  },
 ];
 
 export const guitarSections = [

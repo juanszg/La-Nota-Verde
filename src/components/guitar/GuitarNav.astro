@@ -34,7 +34,8 @@ import { guitarSections } from '../../data/guitar';
   :is(a,summary):focus-visible { outline:2px solid white; outline-offset:-2px; }
   @media(min-width:1280px) {
     .guitar-index { display:none; }
-    .guitar-rail { position:absolute; left:calc(50% + 6rem); right:6rem; display:flex; align-items:center; gap:.125rem; padding-left:.65rem; border-left:1px solid #ffffff45; overflow-x:auto; }
+    .guitar-rail { position:absolute; left:calc(50% + 6rem); right:6rem; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(1.875rem,2.5rem); align-items:center; gap:.125rem; padding-left:.65rem; border-left:1px solid #ffffff45; }
+    .guitar-rail a { width:100%; }
   }
 </style>
 <script>

@@ -1,7 +1,10 @@
 import * as alphaTab from '@coderline/alphatab';
 
-type Duration = 1 | 2 | 4 | 8 | 16;
-type Entry = { kind: 'note'; string: number; fret: number; duration: Duration } | { kind: 'rest'; duration: Duration };
+import { countWrittenChords, storageKey, type Duration } from '../data/score';
+type Position = { string: number; fret: number };
+type Entry = ({ kind: 'note'; duration: Duration; fromWriter?: boolean } & Position)
+  | { kind: 'chord'; notes: Position[]; duration: Duration }
+  | { kind: 'rest'; duration: Duration };
 type Project = { format: 'la-nota-verde-score'; version: 1; title: string; tempo: number; events: Entry[] };
 const stringMidi: Record<number, number> = { 1: 64, 2: 59, 3: 55, 4: 50, 5: 45, 6: 40 };
 const noteNames = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
@@ -28,7 +31,24 @@ const editHint = document.querySelector<HTMLElement>('#edit-hint')!;
 const barWarning = document.querySelector<HTMLElement>('#bar-warning')!;
 const insertAtEndButton = document.querySelector<HTMLButtonElement>('#insert-at-end')!;
 const entryControls = document.querySelector<HTMLElement>('#note-entry-controls')!;
-const storageKey = 'lnv-score-editor-v1';
+const chordLink = document.querySelector<HTMLElement>('#return-to-chord')!;
+const chordStrings = document.querySelector<HTMLElement>('#chord-strings')!;
+const stringSelects = [...chordStrings.querySelectorAll<HTMLSelectElement>('select')];
+const singleNote = document.querySelector<HTMLElement>('#single-note')!;
+const durationControl = document.querySelector<HTMLElement>('#duration-control')!;
+const review = document.querySelector<HTMLElement>('#chord-review')!;
+const warning = document.querySelector<HTMLElement>('#edit-warning')!;
+const steps = document.querySelector<HTMLElement>('#edit-steps')!;
+const previousStep = document.querySelector<HTMLButtonElement>('#previous-step')!;
+const nextStep = document.querySelector<HTMLButtonElement>('#next-step')!;
+const saveControls = document.querySelector<HTMLElement>('#save-controls')!;
+let editStep = 1;
+
+if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+  window.addEventListener('scroll', () => {
+    entryControls.style.setProperty('--grid-offset', window.scrollY * 0.15 + 'px');
+  }, { passive: true });
+}
 
 const practices: Record<string, { title: string; tempo: number; events: Entry[] }> = {
   warmup: {
@@ -71,12 +91,16 @@ api.scoreLoaded.on((score) => {
 });
 api.error.on((error) => { status.textContent = 'No se pudo representar el archivo: ' + error.message; });
 
-function pitch(entry: Entry): number | null {
-  return entry.kind === 'rest' ? null : (stringMidi[entry.string] ?? 64) + entry.fret;
+function pitch(note: Position): number {
+  return stringMidi[note.string] + note.fret;
 }
 function nameOf(entry: Entry): string {
-  const midi = pitch(entry);
-  return midi === null ? 'Silencio' : noteNames[midi % 12] + (Math.floor(midi / 12) - 1);
+  if (entry.kind === 'rest') return 'Silencio';
+  const notes = entry.kind === 'chord' ? entry.notes : [entry];
+  return notes.map(note => {
+    const midi = pitch(note);
+    return noteNames[midi % 12] + (Math.floor(midi / 12) - 1);
+  }).join(' · ');
 }
 function clampDuration(value: number): Duration {
   return ([1, 2, 4, 8, 16].includes(value) ? value : 4) as Duration;
@@ -116,7 +140,9 @@ function measures(events: Entry[]): Entry[][] {
 }
 function texFor(data: Project): string {
   const bars = measures(data.events).map((bar) => bar.map((event) =>
-    event.kind === 'rest' ? 'r.' + event.duration : event.fret + '.' + event.string + '.' + event.duration,
+    event.kind === 'rest' ? 'r.' + event.duration
+      : event.kind === 'chord' ? '(' + event.notes.map(note => note.fret + '.' + note.string).join(' ') + ').' + event.duration
+      : event.fret + '.' + event.string + '.' + event.duration,
   ).join(' '));
   const escapedTitle = (data.title || 'Sin título').replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', ' ');
   return [
@@ -135,7 +161,9 @@ function saveLocal(): void {
 }
 function describe(event: Entry): string {
   if (event.kind === 'rest') return durationNames[event.duration] + ' · silencio';
-  return nameOf(event) + ' · ' + stringNames[event.string] + ' traste ' + event.fret + ' · ' + durationNames[event.duration];
+  const notes = event.kind === 'chord' ? event.notes : [event];
+  const positions = notes.map(note => stringNames[note.string] + ' traste ' + note.fret);
+  return nameOf(event) + ' · ' + positions.join(' · ') + ' · ' + durationNames[event.duration];
 }
 function eventPositions(events: Entry[]): { measure: number; offset: number }[] {
   let measure = 1;
@@ -164,16 +192,67 @@ function positionLabel(position: { measure: number; offset: number }): string {
   const suffix = fraction === 1 ? ' + ¼' : fraction === 2 ? ' + ½' : fraction === 3 ? ' + ¾' : '';
   return 'Compás ' + position.measure + ' · tiempo ' + beat + suffix;
 }
+function draftChord(): Entry | null {
+  const notes = stringSelects.flatMap(select => select.value === 'x' ? [] : [
+    { string: Number(select.dataset.string), fret: Number(select.value) },
+  ]);
+  const duration = clampDuration(Number(durationInput.value));
+  if (!notes.length) return null;
+  if (notes.length === 1) return { kind: 'note', ...notes[0], duration, fromWriter: true };
+  return { kind: 'chord', notes, duration };
+}
+
+function moveStep(step: number): void {
+  warning.hidden = true;
+  if (step > 1 && !draftChord()) {
+    showBarWarning('Activa al menos una cuerda para continuar.');
+    return;
+  }
+  editStep = step;
+  syncEditControls();
+  const target = step === 1 ? stringSelects[0] : step === 2 ? durationInput : addNoteButton;
+  target.focus({ preventScroll: true });
+  entryControls.scrollIntoView({ block: 'center' });
+}
+
+previousStep.addEventListener('click', () => moveStep(editStep - 1));
+nextStep.addEventListener('click', () => moveStep(editStep + 1));
+
 function syncEditControls(): void {
+  chordLink.toggleAttribute('data-active', countWrittenChords(project.events) > 0);
   const editing = editingIndex !== null && project.events[editingIndex] !== undefined;
   if (!editing) editingIndex = null;
   const inserting = !editing && insertionIndex !== null;
-  addNoteButton.textContent = editing ? '✓ Guardar como nota' : inserting ? '＋ Insertar nota' : '＋ Añadir nota';
+  const selected = editingIndex === null ? undefined : project.events[editingIndex];
+  const editingChord = selected?.kind === 'chord' || (selected?.kind === 'note' && selected.fromWriter === true);
+  entryControls.toggleAttribute('data-editing', editing);
+  singleNote.hidden = editingChord;
+  chordStrings.hidden = !editingChord || editStep !== 1;
+  durationControl.hidden = editingChord && editStep !== 2;
+  review.hidden = !editingChord || editStep !== 3;
+  steps.hidden = !editingChord;
+  previousStep.hidden = editStep === 1;
+  nextStep.hidden = editStep === 3;
+  saveControls.hidden = editingChord && editStep !== 3;
+  addRestButton.hidden = editingChord;
+  warning.hidden = true;
+  for (const control of [chordStrings, durationInput, addNoteButton]) {
+    control.toggleAttribute('data-highlight', editingChord && control === [chordStrings, durationInput, addNoteButton][editStep - 1]);
+  }
+  addNoteButton.textContent = editingChord ? '✓ Guardar acorde' : editing ? '✓ Guardar como nota' : inserting ? '＋ Insertar nota' : '＋ Añadir nota';
   addRestButton.textContent = editing ? '✓ Guardar como silencio' : inserting ? '＋ Insertar silencio' : '＋ Añadir silencio';
   cancelEditButton.classList.toggle('hidden', !editing && !inserting);
   insertAtEndButton.textContent = inserting && insertionIndex === project.events.length ? 'Insertando al final · cancelar para salir' : '＋ Insertar al final';
   if (editing && editingIndex !== null) {
-    editHint.textContent = 'Editando ' + positionLabel(eventPositions(project.events)[editingIndex]) + '. Ajusta los controles y guarda.';
+    const position = positionLabel(eventPositions(project.events)[editingIndex]);
+    if (editingChord) {
+      const instructions = ['Ajusta los trastes y usa X para silenciar una cuerda.', 'Elige la duración del acorde.', 'Revisa el acorde y guarda los cambios.'];
+      editHint.textContent = position + ' · Paso ' + editStep + ' de 3. ' + instructions[editStep - 1];
+      const draft = draftChord();
+      review.textContent = draft ? describe(draft) : '';
+    } else {
+      editHint.textContent = 'Editando ' + position + '. Ajusta los controles y guarda.';
+    }
   } else if (inserting && insertionIndex !== null) {
     const pos = insertionPosition(project.events, insertionIndex);
     editHint.textContent = 'Insertando en ' + positionLabel(pos) + '. Elige la figura y agrega nota o silencio.';
@@ -197,8 +276,13 @@ function fitsMeasure(events: Entry[], measure: number, duration: Duration, omitI
   return used + durationUnits[duration] <= 16;
 }
 function showBarWarning(message: string): void {
-  barWarning.textContent = message;
-  barWarning.classList.remove('hidden');
+  if (editingIndex !== null) {
+    warning.textContent = message;
+    warning.hidden = false;
+  } else {
+    barWarning.textContent = message;
+    barWarning.classList.remove('hidden');
+  }
   status.textContent = message;
 }
 function drawList(): void {
@@ -223,7 +307,7 @@ function drawList(): void {
     const noteInfo = document.createElement('span');
     noteInfo.className = 'sequence-note-info mt-2 hidden rounded-lg px-3 py-2';
     noteInfo.id = 'sequence-description-' + index;
-    noteInfo.textContent = event.kind === 'rest' ? durationNames[event.duration] : stringNames[event.string] + ' - traste ' + event.fret + ' - ' + durationNames[event.duration];
+    noteInfo.textContent = describe(event);
     detail.append(noteName, noteInfo);
     label.append(location, detail);
 
@@ -253,12 +337,22 @@ function drawList(): void {
       editingIndex = index;
       const selected = project.events[index];
       durationInput.value = String(selected.duration);
+      editStep = 1;
       if (selected.kind === 'note') { stringInput.value = String(selected.string); fretInput.value = String(selected.fret); }
+      if (selected.kind !== 'rest') {
+        const notes = selected.kind === 'chord' ? selected.notes : [selected];
+        for (const select of stringSelects) {
+          const note = notes.find(note => note.string === Number(select.dataset.string));
+          select.value = note ? String(note.fret) : 'x';
+        }
+      }
       barWarning.classList.add('hidden');
-      render();
+      syncEditControls();
+      drawList();
       status.textContent = 'Editando ' + positionLabel(eventPositions(project.events)[index]) + '. Cambia los controles y guarda.';
-      entryControls.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      durationInput.focus({ preventScroll: true });
+      const target = !chordStrings.hidden ? stringSelects[0] : selected.kind === 'note' ? stringInput : durationInput;
+      target.focus({ preventScroll: true });
+      entryControls.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     });
 
     const remove = document.createElement('button');
@@ -361,9 +455,12 @@ function addEntry(kind: 'note' | 'rest'): void {
     return;
   }
   const duration = clampDuration(Number(durationInput.value));
-  const event: Entry = kind === 'rest'
+  const selected = editingIndex === null ? undefined : project.events[editingIndex];
+  const event: Entry | null = kind === 'rest'
     ? { kind: 'rest', duration }
+    : selected?.kind === 'chord' || (selected?.kind === 'note' && selected.fromWriter) ? draftChord()
     : { kind: 'note', string: Number(stringInput.value), fret: Number(fretInput.value), duration };
+  if (!event) return;
   if (editingIndex !== null && project.events[editingIndex] !== undefined) {
     const position = eventPositions(project.events)[editingIndex];
     if (!fitsMeasure(project.events, position.measure, duration, editingIndex)) {
@@ -417,11 +514,20 @@ function importOwn(value: unknown): void {
     const entry = item as Partial<Entry>;
     const duration = clampDuration(Number(entry.duration));
     if (entry.kind === 'rest') return { kind: 'rest', duration } as Entry;
+    if (entry.kind === 'chord') {
+      if (!Array.isArray(entry.notes) || !entry.notes.length || entry.notes.length > 6 ||
+          entry.notes.some(note => !note || !Number.isInteger(note.string) || note.string < 1 || note.string > 6 ||
+            !Number.isInteger(note.fret) || note.fret < 0 || note.fret > 24) ||
+          new Set(entry.notes.map(note => note.string)).size !== entry.notes.length) {
+        throw new Error('El proyecto contiene un acorde inválido.');
+      }
+      return { kind: 'chord', notes: entry.notes, duration } as Entry;
+    }
     if (entry.kind === 'note') {
       const string = Number(entry.string);
       const fret = Number(entry.fret);
       if (!Number.isInteger(string) || string < 1 || string > 6 || !Number.isInteger(fret) || fret < 0 || fret > 24) throw new Error('El proyecto contiene una cuerda o traste inválido.');
-      return { kind: 'note', string, fret, duration } as Entry;
+      return { kind: 'note', string, fret, duration, fromWriter: entry.fromWriter === true } as Entry;
     }
     throw new Error('El proyecto contiene un tipo de elemento inválido.');
   });
@@ -458,11 +564,13 @@ function musicXml(data: Project): string {
       ? '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>' + data.tempo + '</per-minute></metronome></direction-type><sound tempo="' + data.tempo + '"/></direction>'
       : '';
     const notes = bar.map((entry) => {
-      const body = entry.kind === 'rest' ? '<rest/>' : xmlPitch(pitch(entry)!);
-      const technique = entry.kind === 'note'
-        ? '<notations><technical><string>' + entry.string + '</string><fret>' + entry.fret + '</fret></technical></notations>'
-        : '';
-      return '<note>' + body + '<duration>' + durationUnits[entry.duration] + '</duration><voice>1</voice><type>' + type[entry.duration] + '</type><staff>1</staff>' + technique + '</note>';
+      const positions: (Position | null)[] = entry.kind === 'chord' ? entry.notes : [entry.kind === 'rest' ? null : entry];
+      return positions.map((note, index) => {
+        const body = note ? xmlPitch(pitch(note)) : '<rest/>';
+        const technique = note
+          ? '<notations><technical><string>' + note.string + '</string><fret>' + note.fret + '</fret></technical></notations>' : '';
+        return '<note>' + (index ? '<chord/>' : '') + body + '<duration>' + durationUnits[entry.duration] + '</duration><voice>1</voice><type>' + type[entry.duration] + '</type><staff>1</staff>' + technique + '</note>';
+      }).join('');
     }).join('');
     return '<measure number="' + (index + 1) + '">' + attributes + tempo + notes + '</measure>';
   }).join('');
@@ -552,8 +660,11 @@ async function openFile(file: File): Promise<void> {
 }
 function playEntry(entry: Entry, start: number, beatSeconds: number): void {
   if (!audio || entry.kind === 'rest') return;
+  if (entry.kind === 'chord') {
+    for (const note of entry.notes) playEntry({ kind: 'note', ...note, duration: entry.duration }, start, beatSeconds);
+    return;
+  }
   const midi = pitch(entry);
-  if (midi === null) return;
   const oscillator = audio.createOscillator();
   const gain = audio.createGain();
   const length = beatSeconds * durationUnits[entry.duration] / 4;
@@ -644,12 +755,27 @@ document.querySelector<HTMLButtonElement>('#export-png')?.addEventListener('clic
 try {
   const cached = localStorage.getItem(storageKey);
   if (cached) importOwn(JSON.parse(cached));
-  else loadPractice('warmup');
+  else if (!new URLSearchParams(location.search).has('acorde')) loadPractice('warmup');
 } catch { loadPractice('warmup'); }
 
+const params = new URLSearchParams(location.search);
+const transfer = params.get('acorde');
+const duration = clampDuration(Number(params.get('duracion') ?? 1));
+if (transfer !== null) {
+  history.replaceState(null, '', location.pathname);
+  const frets = transfer.split(',');
+  if (frets.length === 6 && frets.every(fret => /^(x|[0-9]|1[0-9]|2[0-4])$/.test(fret))) {
+    const notes = frets.flatMap((fret, i) => fret === 'x' ? [] : [{ string: 6 - i, fret: Number(fret) }]);
+    if (project.events.length >= 256) {
+      showBarWarning('La práctica alcanzó el límite de 256 elementos. Guarda el proyecto y continúa en otro.');
+    } else if (notes.length) {
+      project.events.push(notes.length === 1
+        ? { kind: 'note', ...notes[0], duration, fromWriter: true }
+        : { kind: 'chord', notes, duration });
+      render();
+      status.textContent = 'Acorde añadido al final de la partitura.';
 
-
-
-
-
-
+      preview.scrollIntoView({ block: 'center' });
+    }
+  }
+}

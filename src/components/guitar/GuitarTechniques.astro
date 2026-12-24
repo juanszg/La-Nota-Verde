@@ -21,6 +21,16 @@ const openMidi = [64, 59, 55, 50, 45, 40];
           <span class="play-symbol" aria-hidden="true">▶</span><span class="play-label">Escuchar ejemplo</span>
         </button>
       </figcaption>
+      <div class="practice-controls" role="group" aria-label={`Opciones de práctica de ${lesson.label}`}>
+        <label>Velocidad
+          <select class="example-speed">
+            <option value="0.5">50%</option>
+            <option value="0.75">75%</option>
+            <option value="1" selected>100%</option>
+          </select>
+        </label>
+        <button class="example-repeat" type="button" aria-pressed="false"><span aria-hidden="true">↻</span> Repetir en bucle</button>
+      </div>
       <div class="staff" aria-label="Tablatura en afinación estándar">
         {strings.map((note, index) => (
           <div class="string-row">
@@ -42,7 +52,6 @@ const openMidi = [64, 59, 55, 50, 45, 40];
   </section>
 ))}
 <style>
-  @font-face { font-family:'Josefin Slab'; src:url('/type/josefin-slab/bold.ttf') format('truetype'); font-weight:700; font-style:normal; font-display:swap; }
   .technique {
     --tint:#89e8bf; --deep:#105539; --paper:#12261d; --type:#effbf3; --soft:#c2d5c9; --line:#658975;
     --brick:linear-gradient(rgb(6 14 11 / .79),rgb(6 14 11 / .88)),url('/images/brick-dark.webp');
@@ -52,6 +61,9 @@ const openMidi = [64, 59, 55, 50, 45, 40];
   }
   #slides { --tint:#ffca81; --deep:#703b0a; }
   #tapping { --tint:#d7bbff; --deep:#56357b; }
+  #hammer-ons { --tint:#a6daff; --deep:#234b71; }
+  #pull-offs { --tint:#ffbcce; --deep:#712b46; }
+  #vibrato { --tint:#e4ed9d; --deep:#4d521c; }
   :global(:root[data-theme='light']) .technique {
     --brick:linear-gradient(rgb(255 253 247 / .88),rgb(255 253 247 / .94)),url('/images/brick-light.webp');
     --paper:#fffefa; --type:#182b23; --soft:#435c50; --line:#819989;
@@ -78,6 +90,12 @@ const openMidi = [64, 59, 55, 50, 45, 40];
   .play-example { display:inline-flex; align-items:center; gap:.55rem; min-height:2.75rem; padding:.55rem .85rem; border:1px solid var(--deep); border-radius:2rem;
     background:var(--tint); color:#15251d; font-size:.8rem; font-weight:700; cursor:pointer; }
   button:focus-visible { outline:2px solid var(--type); outline-offset:2px; }
+  .practice-controls { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; margin-top:.9rem; font-size:.75rem; }
+  .practice-controls label { display:inline-flex; align-items:center; gap:.55rem; }
+  .practice-controls :is(select,button) { min-height:2.5rem; padding:.35rem .65rem; border:1px solid var(--line); border-radius:.55rem; background:var(--paper); color:var(--type); }
+  .practice-controls button[aria-pressed=true] { background:var(--tint); color:#15251d; border-color:var(--deep); font-weight:700; }
+  .practice-controls button:hover { border-color:var(--type); }
+  .practice-controls select:focus-visible { outline:2px solid var(--type); outline-offset:2px; }
   .staff { margin:1rem 0; padding-block:.65rem; border-block:1px solid var(--line); }
   .string-row,.pitch-row { display:grid; grid-template-columns:3.5rem minmax(0,1fr); align-items:center; }
   .study-string,.pitch-row { font-size:.69rem; color:var(--soft); }

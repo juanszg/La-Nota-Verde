@@ -4,6 +4,7 @@ import Brand from './Brand.astro';
 import Icon from '../icons/Icon.astro';
 import ThemeToggle from './ui/ThemeToggle.astro';
 import { navigationItems } from '../data/navigation';
+const onScorePage = Astro.url.pathname.replace(/\/$/, '') === '/escribe';
 const onGuitarPage = Astro.url.pathname.replace(/\/$/, '') === '/guitarra/diapason';
 ---
 <header class="site-chrome sticky top-0 z-40 border-b border-white/15 text-white backdrop-blur-xl">
@@ -11,6 +12,11 @@ const onGuitarPage = Astro.url.pathname.replace(/\/$/, '') === '/guitarra/diapas
     <div class="flex items-center gap-3">
       <button id="sidebar-toggle" class="hidden h-10 w-10 place-items-center rounded-xl text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:grid" type="button" aria-label="Expandir barra lateral" aria-expanded="false"><Icon name="menu" /></button>
       <button id="mobile-menu-toggle" class="grid h-10 w-10 place-items-center rounded-xl text-white transition hover:bg-white/15 lg:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" type="button" aria-label="Abrir menú" aria-expanded="false"><Icon name="menu" /></button>
+      {onScorePage && (
+        <a id="return-to-chord" href="/herramientas#escribe-tu-acorde" aria-label="Volver a Escribe tu acorde" title="Volver a Escribe tu acorde">
+          <Icon name="chord" />
+        </a>
+      )}
     </div>
     <div class="main-brand absolute left-1/2 -translate-x-1/2"><Brand /></div>
     <div class="flex items-center gap-1">{onGuitarPage && <GuitarNav />}<ThemeToggle /></div>
@@ -20,6 +26,27 @@ const onGuitarPage = Astro.url.pathname.replace(/\/$/, '') === '/guitarra/diapas
   </nav>
 </header>
 <style>
+  #return-to-chord {
+    display:grid; place-items:center; width:2.5rem; height:2.5rem; border-radius:50%;
+    color:#75caff; border:1px solid #66bfff66; background:#092448;
+  }
+  #return-to-chord:hover, #return-to-chord:focus-visible { background:#164e88; }
+  #return-to-chord[data-active] {
+    color:#b1e6ff; border-color:#61bcff; background:#0753b6;
+    box-shadow:0 0 14px #168bff;
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    #return-to-chord[data-active] { animation:chord-aura 1.8s ease-in-out infinite alternate; }
+    @keyframes chord-aura {
+      from { box-shadow:0 0 5px #168bff88; }
+      to { box-shadow:0 0 0 5px #168bff22, 0 0 20px #168bff; }
+    }
+  }
+  @media(max-width:420px) {
+    header:has(#return-to-chord) > div { padding-inline:.5rem; }
+    header:has(#return-to-chord) > div > div:first-child { gap:.15rem; }
+    header:has(#return-to-chord) .main-brand { left:56%; }
+  }
   :global(.main-brand .brand-link > span:first-child) { display: none; }
   :global(.main-brand .brand-link) { padding: .35rem; }
   @media(max-width:480px) {
