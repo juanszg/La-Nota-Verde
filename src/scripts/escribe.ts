@@ -1,4 +1,5 @@
-import { drawFretboard, drawPiano, octaved, recognizeChord, tuning } from './chords';
+import { drawFretboard, drawPiano, octaved, pitches, recognizeChord, tuning } from './chords';
+import { loadSamples, playSample, type Instrument } from './score-instruments';
 import * as alphaTab from '@coderline/alphatab';
 
 import { countWrittenChords, storageKey, type Duration } from '../data/score';
@@ -9,7 +10,7 @@ type Entry = Rhythm & (
   | { kind: 'chord'; notes: Position[]; fromWriter?: boolean }
   | { kind: 'rest' }
 );
-type WrittenEntry = Entry & { tie?: 'start' | 'stop'; remainder?: number };
+type WrittenEntry = Entry & { sourceIndex?: number; tie?: 'start' | 'stop'; remainder?: number };
 type Project = { format: 'la-nota-verde-score'; version: 1; title: string; tempo: number; events: Entry[] };
 
 const noteNames = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
@@ -17,13 +18,21 @@ const stringNames: Record<number, string> = { 1:'1.ª Mi', 2:'2.ª Si', 3:'3.ª 
 const titleInput = document.querySelector<HTMLInputElement>('#score-title')!;
 const tempoInput = document.querySelector<HTMLInputElement>('#score-tempo')!;
 const list = document.querySelector<HTMLOListElement>('#note-list')!;
+const notationButton = document.querySelector<HTMLButtonElement>('#sequence-notation')!;
+const collapseButton = document.querySelector<HTMLButtonElement>('#toggle-measures')!;
+const collapsedMeasures = new Set<number>();
+const openDescriptions = new Set<number>();
+let americanOnly = false;
 const count = document.querySelector<HTMLElement>('#note-count')!;
 const empty = document.querySelector<HTMLElement>('#empty-sequence')!;
 const status = document.querySelector<HTMLElement>('#editor-status')!;
 const paperTitle = document.querySelector<HTMLElement>('#paper-title')!;
 const preview = document.querySelector<HTMLElement>('#score-preview')!;
 const fileInput = document.querySelector<HTMLInputElement>('#score-file')!;
-const playButton = document.querySelector<HTMLButtonElement>('#play-score')!;
+const playButtons = document.querySelectorAll<HTMLButtonElement>('[data-play-score]');
+const stopButton = document.querySelector<HTMLButtonElement>('#stop-score')!;
+const instrument = document.querySelector<HTMLSelectElement>('#score-instrument')!;
+const playPosition = document.querySelector<HTMLElement>('#play-position')!;
 const addNoteButton = document.querySelector<HTMLButtonElement>('#add-note')!;
 const addRestButton = document.querySelector<HTMLButtonElement>('#add-rest')!;
 const cancelEditButton = document.querySelector<HTMLButtonElement>('#cancel-edit')!;
@@ -104,21 +113,39 @@ const practices: Record<string, { title: string; tempo: number; events: Entry[] 
 let project: Project = { format: 'la-nota-verde-score', version: 1, title: 'Mi primera idea', tempo: 88, events: [] };
 const sequenceHistory: Entry[][] = [];
 function rememberSequence(): void {
+  openDescriptions.clear();
   sequenceHistory.push([...project.events]);
   if (sequenceHistory.length > 256) sequenceHistory.shift();
 }
 let activeScore: alphaTab.model.Score | null = null;
+let writtenBars: WrittenEntry[][] = [];
+let selectedEntry: number | null = null;
+let pendingScroll = false;
 let imported = false;
 let editingIndex: number | null = null;
 let insertionIndex: number | null = null;
 let audio: AudioContext | null = null;
 let renderTimer = 0;
-let playTimer = 0;
+type ScorePoint = { bar: number; beat: number };
+type PlaybackStep = ScorePoint & { time: number };
+type Playback = {
+  context: AudioContext;
+  outputs: Record<Instrument, GainNode>;
+  frame: number;
+  paused: boolean;
+  step?: PlaybackStep;
+  line?: number;
+};
+let startPoint: ScorePoint | null = null;
+let playback: Playback | null = null;
 const fontDirectory = new URL(import.meta.env.BASE_URL + 'font/', window.location.origin).toString();
-const api = new alphaTab.AlphaTabApi(preview, { core: { useWorkers: false, fontDirectory, enableLazyLoading: false } });
+const api = new alphaTab.AlphaTabApi(preview, { core: { useWorkers: false, fontDirectory, enableLazyLoading: false, includeNoteBounds: true } });
 api.scoreLoaded.on((score) => {
   activeScore = score;
   if (!imported) status.textContent = 'Partitura y tablatura listas. Tus cambios quedan guardados en este navegador.';
+});
+api.postRenderFinished.on(() => {
+  if (playback?.step || startPoint || selectedEntry !== null) highlightEntry();
 });
 api.error.on((error) => { status.textContent = 'No se pudo representar el archivo: ' + error.message; });
 
@@ -164,18 +191,18 @@ function measures(events: Entry[]): WrittenEntry[][] {
     current = [];
     left = barLength;
   }
-  for (const event of events) {
+  for (const [sourceIndex, event] of events.entries()) {
     const length = units(event);
     if (length > left && current.length) finish();
     if (length > barLength) {
       // A dotted whole note lasts six beats, so it needs a tie across the barline.
-      current.push({...event, duration:1, modifier:undefined, tie:'start'});
+      current.push({...event, sourceIndex, duration:1, modifier:undefined, tie:'start'});
       left = 0;
       finish();
-      current.push({...event, duration:2, modifier:undefined, tie:'stop'});
+      current.push({...event, sourceIndex, duration:2, modifier:undefined, tie:'stop'});
       left -= 2 * pulse;
     } else {
-      current.push(...expand(event));
+      current.push(...expand(event).map(figure => ({ ...figure, sourceIndex })));
       left -= length;
     }
     if (left === 0) finish();
@@ -183,10 +210,25 @@ function measures(events: Entry[]): WrittenEntry[][] {
   if (current.length || !output.length) finish();
   return output;
 }
-function chordLabel(entry: Entry): string {
-  if (entry.kind !== 'chord') return nameOf(entry);
-  const { names } = recognizeChord(entry.notes.map(pitch));
-  return names[0] ?? nameOf(entry);
+function chordLabel(entry: Entry): string | undefined {
+  if (entry.kind !== 'chord') return;
+  return recognizeChord(entry.notes.map(pitch)).names[0];
+}
+
+function sequenceName(entry: Entry): string {
+  if (entry.kind === 'rest') return 'Silencio';
+  const chord = chordLabel(entry);
+  if (chord) {
+    if (americanOnly) return chord;
+    const spanish = chord.replace(/[A-G][♯♭]?/g, token => {
+      const pc = pitches.indexOf(token);
+      return pc < 0 ? token : noteNames[pc];
+    });
+    return spanish + ' - ' + chord;
+  }
+  const notes = entry.kind === 'chord' ? entry.notes : [entry];
+  const classes = [...new Set(notes.map(note => pitch(note) % 12))];
+  return classes.map(pc => americanOnly ? pitches[pc] : noteNames[pc] + ' - ' + pitches[pc]).join(' · ');
 }
 
 function tuplet(event: WrittenEntry): [number,number] | undefined {
@@ -200,14 +242,15 @@ function texBeat(event: WrittenEntry): string {
   const notes = positions.map(note => (event.tie === 'stop' ? '-' : note.fret) + '.' + note.string);
   const symbol = notes.length > 1 ? '(' + notes.join(' ') + ')' : notes[0] ?? 'r';
   const effects: string[] = [];
-  if (event.kind === 'chord' && notes.length > 1 && event.tie !== 'stop') effects.push('ch "' + chordLabel(event) + '"');
+  const chord = event.tie !== 'stop' ? chordLabel(event) : undefined;
+  if (chord) effects.push('ch "' + chord + '"');
   if (event.modifier === 'Puntillo') effects.push('d');
   const ratio = tuplet(event);
   if (ratio) effects.push('tu ' + ratio.join(' '));
   return symbol + '.' + event.duration + (effects.length ? ' {' + effects.join(' ') + '}' : '');
 }
-function texFor(data: Project): string {
-  const bars = measures(data.events).map(bar => bar.map(texBeat).join(' '));
+function texFor(data: Project, written = measures(data.events)): string {
+  const bars = written.map(bar => bar.map(texBeat).join(' '));
   const escapedTitle = (data.title || 'Sin título').replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', ' ');
   return [
     '\\title "' + escapedTitle + '"',
@@ -473,6 +516,181 @@ function showBarWarning(message: string): void {
   }
   status.textContent = message;
 }
+function updateMeasureToggle(): void {
+  const groups = list.querySelectorAll('.measure-group');
+  const allClosed = groups.length > 0 && groups.length === collapsedMeasures.size;
+  collapseButton.disabled = !groups.length;
+  collapseButton.textContent = allClosed ? 'Expandir todos' : 'Minimizar todos';
+  collapseButton.setAttribute('aria-pressed', String(allClosed));
+}
+
+notationButton.addEventListener('click', () => {
+  americanOnly = !americanOnly;
+  notationButton.setAttribute('aria-pressed', String(americanOnly));
+  notationButton.textContent = americanOnly ? 'Solo cifrado' : 'Nota + cifrado';
+  list.querySelectorAll<HTMLElement>('[data-entry-name]').forEach(label => {
+    label.textContent = sequenceName(project.events[Number(label.dataset.entryName)]);
+  });
+});
+
+collapseButton.addEventListener('click', () => {
+  const close = collapseButton.getAttribute('aria-pressed') !== 'true';
+  for (const toggle of list.querySelectorAll<HTMLButtonElement>('.measure-toggle')) {
+    if ((toggle.getAttribute('aria-expanded') === 'true') === close) toggle.click();
+  }
+});
+
+function measureGroup(measure: number, positions: ReturnType<typeof eventPositions>): HTMLOListElement {
+  const group = document.createElement('li');
+  group.className = 'measure-group';
+  group.style.setProperty('--measure-color', measureColor(measure));
+  const header = document.createElement('div');
+  header.className = 'measure-heading';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'measure-toggle';
+  const size = positions.filter(position => position.measure === measure).length;
+  toggle.textContent = 'Compás ' + measure + ' · ' + size + (size === 1 ? ' elemento' : ' elementos');
+  const rows = document.createElement('ol');
+  rows.id = 'measure-' + measure;
+  toggle.setAttribute('aria-controls', rows.id);
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  clear.className = 'clear-measure';
+  clear.textContent = 'Eliminar compás';
+  clear.setAttribute('aria-label', 'Eliminar compás ' + measure);
+  clear.addEventListener('click', () => {
+    rememberSequence();
+    project.events = project.events.filter((_, index) => positions[index].measure !== measure);
+    editingIndex = insertionIndex = null;
+    collapsedMeasures.clear();
+    openDescriptions.clear();
+    render();
+    status.textContent = 'Compás ' + measure + ' eliminado. Puedes deshacer el cambio.';
+  });
+  function show(collapsed: boolean) {
+    if (collapsed) collapsedMeasures.add(measure);
+    else collapsedMeasures.delete(measure);
+    rows.hidden = collapsed;
+    clear.hidden = !collapsed;
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    updateMeasureToggle();
+  }
+  toggle.addEventListener('click', () => show(!rows.hidden));
+  header.append(toggle, clear);
+  group.append(header, rows);
+  list.append(group);
+  show(collapsedMeasures.has(measure));
+  return rows;
+}
+
+function noteDescription(entry: Entry, position: ReturnType<typeof eventPositions>[number]): HTMLElement {
+  const info = document.createElement('div');
+  info.className = 'sequence-note-info';
+  const heading = document.createElement('strong');
+  heading.textContent = positionLabel(position);
+  const duration = document.createElement('span');
+  const beats = Number((units(entry) / pulse).toFixed(3));
+  duration.textContent = rhythmName(entry) + ' · ' + beats + (beats === 1 ? ' pulso' : ' pulsos');
+  info.append(heading, duration);
+  if (entry.kind === 'rest') return info;
+  const notes = entry.kind === 'chord' ? entry.notes : [entry];
+  const tab = document.createElement('div');
+  tab.className = 'mini-tab';
+  tab.setAttribute('role', 'img');
+  tab.setAttribute('aria-label', notes.map(note => stringNames[note.string] + ', traste ' + note.fret).join(' · '));
+  for (let string = 1; string <= 6; string++) {
+    const line = document.createElement('div');
+    const label = document.createElement('span');
+    label.textContent = stringNames[string];
+    const wire = document.createElement('span');
+    wire.className = 'reference-string';
+    const note = notes.find(note => note.string === string);
+    if (note) {
+      const fret = document.createElement('b');
+      fret.textContent = String(note.fret);
+      wire.append(fret);
+    }
+    line.append(label, wire);
+    tab.append(line);
+  }
+  info.append(tab);
+  return info;
+}
+
+function clearHighlight(): void {
+  startPoint = null;
+  playPosition.textContent = 'Toca una nota para elegir el inicio';
+  selectedEntry = null;
+  pendingScroll = false;
+  preview.querySelectorAll('.score-highlight').forEach(marker => marker.remove());
+  list.querySelectorAll('.locate-entry[aria-pressed="true"]').forEach(button => button.setAttribute('aria-pressed', 'false'));
+}
+
+function highlightEntry(): void {
+  const lookup = api.boundsLookup;
+  const bars = activeScore?.tracks[0]?.staves[0]?.bars;
+  const surface = preview.querySelector<HTMLElement>('.at-surface');
+  const step = playback?.step ?? startPoint;
+  if ((!step && selectedEntry === null) || imported || !lookup || !bars || !surface) return;
+  preview.querySelectorAll('.score-highlight').forEach(marker => marker.remove());
+  const origin = preview.getBoundingClientRect();
+  const canvas = surface.getBoundingClientRect();
+  const markers: HTMLElement[] = [];
+  writtenBars.forEach((bar, barIndex) => {
+    bar.forEach((figure, beatIndex) => {
+      if (step ? barIndex !== step.bar || beatIndex !== step.beat : figure.sourceIndex !== selectedEntry) return;
+      const beat = bars[barIndex]?.voices[0]?.beats[beatIndex];
+      if (!beat) return;
+      for (const bounds of lookup.findBeats(beat) ?? []) {
+        const heads = bounds.notes?.map(note => note.noteHeadBounds) ?? [];
+        const area = bounds.visualBounds;
+        const left = heads.length ? Math.min(...heads.map(head => head.x)) : bounds.onNotesX - 9;
+        const right = heads.length ? Math.max(...heads.map(head => head.x + head.w)) : bounds.onNotesX + 9;
+        const top = heads.length ? Math.min(...heads.map(head => head.y)) : area.y;
+        const bottom = heads.length ? Math.max(...heads.map(head => head.y + head.h)) : area.y + area.h;
+        const marker = document.createElement('span');
+        marker.className = playback?.step ? 'score-highlight is-playing' : startPoint ? 'score-highlight is-selected' : 'score-highlight';
+        if (step && playback && !markers.length) {
+          const line = bounds.barBounds.masterBarBounds.staffSystemBounds?.realBounds.y ?? area.y;
+          pendingScroll = playback.line !== line;
+          playback.line = line;
+        }
+        marker.setAttribute('aria-hidden', 'true');
+        marker.style.left = canvas.left - origin.left + left - 6 + 'px';
+        marker.style.top = canvas.top - origin.top + top - 5 + 'px';
+        marker.style.width = right - left + 12 + 'px';
+        marker.style.height = bottom - top + 10 + 'px';
+        markers.push(marker);
+      }
+    });
+  });
+  preview.append(...markers);
+  if (pendingScroll && markers.length) {
+    pendingScroll = false;
+    const target = markers[0];
+    target.scrollIntoView({ block:'center', inline:'center',
+      behavior:step || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
+}
+
+preview.addEventListener('click', event => {
+  const surface = preview.querySelector<HTMLElement>('.at-surface');
+  if (!surface || imported) return;
+  const rect = surface.getBoundingClientRect();
+  const beat = api.boundsLookup?.getBeatAtPos(event.clientX - rect.left, event.clientY - rect.top);
+  if (!beat) return;
+  const bar = beat.voice.bar.index;
+  const figure = writtenBars[bar]?.[beat.index];
+  if (figure?.sourceIndex === undefined) return;
+  stopPlayback();
+  clearHighlight();
+  startPoint = { bar, beat:beat.index };
+  const entry = project.events[figure.sourceIndex];
+  playPosition.textContent = 'Inicio · Compás ' + (bar + 1) + ' · ' + sequenceName(entry);
+  highlightEntry();
+});
+
 function drawList(): void {
   list.replaceChildren();
   const end = insertionPosition(project.events, project.events.length);
@@ -481,50 +699,71 @@ function drawList(): void {
   count.textContent = project.events.length + (project.events.length === 1 ? ' elemento' : ' elementos');
   empty.classList.toggle('hidden', project.events.length > 0);
   const positions = eventPositions(project.events);
+  const measures = new Set(positions.map(position => position.measure));
+  for (const measure of collapsedMeasures) if (!measures.has(measure)) collapsedMeasures.delete(measure);
+  let rows: HTMLOListElement;
   project.events.forEach((event, index) => {
+    if (positions[index - 1]?.measure !== positions[index].measure) rows = measureGroup(positions[index].measure, positions);
     const row = document.createElement('li');
-    row.className = 'sequence-card rounded-2xl border bg-[var(--control-surface)] p-4 sm:p-5' + (editingIndex === index ? ' is-editing' : '');
+    row.className = 'sequence-card' + (editingIndex === index ? ' is-editing' : '');
     row.style.setProperty('--measure-color', measureColor(positions[index].measure));
-    const label = document.createElement('span');
-    label.className = 'min-w-0 flex-1 text-[10px] leading-5 text-[var(--text-primary)]';
-    const location = document.createElement('strong');
-    location.className = 'measure-label min-w-0 text-sm font-bold sm:text-base';
-    location.textContent = String(index + 1).padStart(2, '0') + ' · ' + positionLabel(positions[index]);
-    const detail = document.createElement('span');
-    detail.className = 'sequence-detail mt-1 block';
-    const noteName = document.createElement('span');
-    noteName.className = 'sequence-note-name block rounded-lg px-3 py-2';
-    noteName.textContent = event.kind === 'chord' ? chordLabel(event) : nameOf(event);
-    if (event.pattern || event.modifier && event.modifier !== 'Normal') noteName.textContent += ' · ' + rhythmName(event);
-    const noteInfo = document.createElement('span');
-    noteInfo.className = 'sequence-note-info mt-2 hidden rounded-lg px-3 py-2';
+    const header = document.createElement('div');
+    header.className = 'sequence-header';
+    const location = document.createElement('span');
+    location.textContent = positionLabel(positions[index]);
+    const badge = document.createElement('span');
+    badge.className = 'sequence-count';
+    badge.textContent = (index + 1) + '/' + project.events.length;
+    header.append(location, badge);
+    const noteName = document.createElement('strong');
+    noteName.className = 'sequence-note-name';
+    noteName.dataset.entryName = String(index);
+    noteName.textContent = sequenceName(event);
+    const noteInfo = noteDescription(event, positions[index]);
     noteInfo.id = 'sequence-description-' + index;
-    noteInfo.textContent = describe(event);
-    detail.append(noteName, noteInfo);
-    label.append(location, detail);
-
-    const actions = document.createElement('div');
-    actions.className = 'sequence-actions mt-4 flex flex-row items-center gap-2 border-t border-[var(--border)] pt-3';
-    const insert = document.createElement('button');
-    insert.type = 'button';
-    insert.className = 'entry-action rounded-full border border-[var(--measure-color)]/30 bg-[var(--measure-color)]/10 px-4 py-2 text-[10px] font-bold text-[var(--measure-color)] transition hover:bg-[var(--measure-color)]/20';
-    insert.textContent = insertionIndex === index && editingIndex === null ? 'Aquí ↓' : '＋ Aquí';
-    insert.setAttribute('aria-label', 'Insertar una nota antes de ' + positionLabel(positions[index]));
-    insert.addEventListener('click', () => {
+    noteInfo.hidden = !openDescriptions.has(index);
+    const insertBefore = document.createElement('button');
+    insertBefore.type = 'button';
+    insertBefore.className = 'insert-before';
+    insertBefore.textContent = 'Insertar antes';
+    insertBefore.addEventListener('click', () => {
+      clearHighlight();
       editingIndex = null;
       insertionIndex = index;
       barWarning.classList.add('hidden');
-      syncEditControls(); drawList();
-      entryControls.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      fretInput.focus({ preventScroll: true });
+      syncEditControls();
+      drawList();
+      entryControls.scrollIntoView({ block:'start' });
+      fretInput.focus({ preventScroll:true });
+    });
+    noteInfo.append(insertBefore);
+    const actions = document.createElement('div');
+    actions.className = 'sequence-actions';
+    const locate = document.createElement('button');
+    locate.type = 'button';
+    locate.className = 'entry-action locate-entry';
+    locate.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/></svg>';
+    locate.title = 'Ver en la partitura';
+    locate.setAttribute('aria-pressed', String(selectedEntry === index));
+    locate.setAttribute('aria-label', 'Ver en la partitura · ' + positionLabel(positions[index]));
+    locate.addEventListener('click', () => {
+      stopPlayback();
+      clearHighlight();
+      selectedEntry = index;
+      pendingScroll = true;
+      locate.setAttribute('aria-pressed', 'true');
+      highlightEntry();
     });
 
     const edit = document.createElement('button');
     edit.type = 'button';
-    edit.className = 'entry-action rounded-full border border-blue-400/60 bg-blue-500/15 px-4 py-2 text-[10px] font-bold text-blue-300 transition hover:border-blue-300 hover:bg-blue-500/25 hover:text-blue-100';
-    edit.textContent = editingIndex === index ? 'Editando' : 'Editar';
+    edit.className = 'entry-action edit-entry';
+    edit.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4a3 3 0 0 1 4 4L8 20l-5 1 1-5ZM14 6l4 4M4 16l4 4"/></svg>';
+    edit.title = 'Editar';
+    edit.setAttribute('aria-pressed', String(editingIndex === index));
     edit.setAttribute('aria-label', 'Editar elemento ' + (index + 1) + ', ' + positionLabel(positions[index]));
     edit.addEventListener('click', () => {
+      clearHighlight();
       insertionIndex = null;
       editingIndex = index;
       const selected = project.events[index];
@@ -550,7 +789,7 @@ function drawList(): void {
 
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.className = 'remove-entry entry-action ml-auto grid h-10 w-10 place-items-center rounded-full border transition';
+    remove.className = 'remove-entry entry-action';
     remove.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
     remove.setAttribute('aria-label', 'Eliminar elemento ' + (index + 1) + ', ' + positionLabel(positions[index]));
     remove.title = 'Eliminar';
@@ -564,53 +803,33 @@ function drawList(): void {
       render();
       status.textContent = 'Elemento eliminado de ' + removedAt + '.';
     });
-    const header = document.createElement('div');
-    header.className = 'flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3';
-    const countBadge = document.createElement('span');
-    countBadge.className = 'sequence-count rounded-full bg-[var(--measure-color)]/12 px-3 py-1.5 text-[10px] font-bold text-[var(--measure-color)]';
-    countBadge.textContent = (index + 1) + '/' + project.events.length;
-    header.append(location, countBadge);
-    const noteSectionLabel = document.createElement('div');
-    noteSectionLabel.className = 'mt-4 flex items-center justify-between';
-    const descriptionLabel = document.createElement('span');
-    descriptionLabel.className = 'text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]';
-    descriptionLabel.textContent = 'Nota / indicación';
     const descriptionToggle = document.createElement('button');
     descriptionToggle.type = 'button';
-    descriptionToggle.className = 'description-toggle grid h-8 w-8 place-items-center rounded-full border border-[var(--border)] text-[var(--accent)] transition hover:bg-[var(--control-hover)]';
-    descriptionToggle.setAttribute('aria-label', 'Mostrar descripción de la nota');
-    descriptionToggle.setAttribute('aria-expanded', 'false');
+    descriptionToggle.className = 'description-toggle';
     descriptionToggle.setAttribute('aria-controls', noteInfo.id);
-    descriptionToggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
-    descriptionToggle.addEventListener('click', () => {
-      const expanded = descriptionToggle.getAttribute('aria-expanded') === 'true';
-      descriptionToggle.setAttribute('aria-expanded', String(!expanded));
-      descriptionToggle.setAttribute('aria-label', expanded ? 'Mostrar descripción de la nota' : 'Ocultar descripción de la nota');
-      noteInfo.classList.toggle('hidden', expanded);
-      descriptionToggle.classList.toggle('is-expanded', !expanded);
-    });
-    noteSectionLabel.append(descriptionLabel, descriptionToggle);
-    actions.append(insert, edit, remove);
-    if (positions.findIndex((position) => position.measure === positions[index].measure) === index) {
-      const clearMeasure = document.createElement('button');
-      clearMeasure.type = 'button';
-      clearMeasure.className = 'entry-action rounded-full border border-red-500/40 px-3 py-2 text-[9px] font-bold text-red-400 transition hover:bg-red-500/15';
-      clearMeasure.textContent = 'Eliminar compás';
-      clearMeasure.setAttribute('aria-label', 'Eliminar todas las notas del compás ' + positions[index].measure);
-      clearMeasure.addEventListener('click', () => {
-        const measure = positions[index].measure;
-        rememberSequence();
-        project.events = project.events.filter((_, eventIndex) => positions[eventIndex].measure !== measure);
-        editingIndex = null; insertionIndex = null; render();
-        status.textContent = 'Se eliminaron todas las notas del compás ' + measure + '.';
-      });
-      actions.append(clearMeasure);
+    descriptionToggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+    function syncDescription() {
+      descriptionToggle.setAttribute('aria-expanded', String(!noteInfo.hidden));
+      descriptionToggle.setAttribute('aria-label', (noteInfo.hidden ? 'Mostrar' : 'Ocultar') + ' descripción del elemento ' + (index + 1));
     }
-    row.append(header, noteSectionLabel, noteName, noteInfo, actions);
-    list.append(row);
+    syncDescription();
+    descriptionToggle.addEventListener('click', () => {
+      noteInfo.hidden = !noteInfo.hidden;
+      if (noteInfo.hidden) openDescriptions.delete(index);
+      else openDescriptions.add(index);
+      syncDescription();
+    });
+    actions.append(descriptionToggle, locate, edit, remove);
+    row.append(header, noteName, noteInfo, actions);
+    rows.append(row);
   });
+  updateMeasureToggle();
 }
 function render(): void {
+  window.clearTimeout(renderTimer);
+  renderTimer = 0;
+  stopPlayback();
+  clearHighlight();
   project.title = titleInput.value.trim().slice(0, 80) || 'Sin título';
   project.tempo = Math.min(220, Math.max(40, Number(tempoInput.value) || 88));
   titleInput.value = project.title;
@@ -622,7 +841,8 @@ function render(): void {
   saveLocal();
   imported = false;
   activeScore = null;
-  try { api.tex(texFor(project)); }
+  writtenBars = measures(project.events);
+  try { api.tex(texFor(project, writtenBars)); }
   catch (error) { status.textContent = error instanceof Error ? error.message : 'No se pudo generar la partitura.'; }
 }
 function scheduleRender(): void {
@@ -639,6 +859,8 @@ function loadPractice(id: string): void {
   editingIndex = null;
   insertionIndex = null;
   sequenceHistory.length = 0;
+  collapsedMeasures.clear();
+  openDescriptions.clear();
   project = { format: 'la-nota-verde-score', version: 1, title: practice.title, tempo: practice.tempo, events: practice.events.map((event) => ({ ...event })) };
   titleInput.value = project.title;
   tempoInput.value = String(project.tempo);
@@ -693,6 +915,7 @@ function addEntry(kind: Entry['kind']): void {
   }
   rememberSequence();
   project.events.push(event);
+  collapsedMeasures.delete(insertionPosition(project.events, project.events.length - 1).measure);
   render();
   previewEntry(event);
   status.textContent = describe(event) + ' añadida.';
@@ -742,6 +965,8 @@ function importOwn(value: unknown): void {
   editingIndex = null;
   insertionIndex = null;
   sequenceHistory.length = 0;
+  collapsedMeasures.clear();
+  openDescriptions.clear();
   project = {
     format: 'la-nota-verde-score', version: 1,
     title: typeof source.title === 'string' ? source.title.slice(0, 80) : 'Práctica importada',
@@ -853,6 +1078,8 @@ async function exportPng(): Promise<void> {
 }
 async function openFile(file: File): Promise<void> {
   const name = file.name.toLowerCase();
+  stopPlayback();
+  clearHighlight();
   imported = false;
   activeScore = null;
   if (name.endsWith('.json')) {
@@ -871,37 +1098,24 @@ async function openFile(file: File): Promise<void> {
   if (!api.load(await file.arrayBuffer())) throw new Error('No se reconoce el formato. Prueba con Guitar Pro, GPX o MusicXML.');
   status.textContent = 'Abriendo ' + file.name + '…';
 }
-function playEntry(entry: Entry, start: number, beatSeconds: number): void {
-  if (!audio || entry.kind === 'rest') return;
-  if (entry.kind === 'chord') {
-    for (const note of entry.notes) playEntry({ ...entry, kind: 'note', ...note }, start, beatSeconds);
-    return;
-  }
-  const midi = pitch(entry);
-  const oscillator = audio.createOscillator();
-  const gain = audio.createGain();
+function playEntry(entry: Entry, start: number, beatSeconds: number, output: AudioNode, voice: Instrument): void {
+  if (entry.kind === 'rest') return;
+  const notes = entry.kind === 'chord' ? entry.notes : [entry];
   const length = beatSeconds * units(entry) / pulse;
-  oscillator.type = 'triangle';
-  oscillator.frequency.setValueAtTime(440 * 2 ** ((midi - 69) / 12), start);
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(0.18, start + 0.012);
-  gain.gain.setValueAtTime(0.13, start + Math.max(0.012, length * .8));
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
-  oscillator.connect(gain).connect(audio.destination);
-  oscillator.start(start);
-  oscillator.stop(start + length + 0.02);
+  for (const note of notes) playSample(output, voice, pitch(note), start, length);
 }
 function previewEntry(event: Entry): void {
   if (soundButton.getAttribute('aria-pressed') !== 'true' || !window.AudioContext || event.kind === 'rest') return;
-  audio ??= new AudioContext();
+  const context = audio ??= new AudioContext();
   const beat = 60 / project.tempo;
-  void audio.resume().then(() => {
-    let cursor = audio!.currentTime;
+  void Promise.all([context.resume(), loadSamples(context)]).then(() => {
+    if (playback) return;
+    let cursor = context.currentTime;
     for (const figure of expand(event)) {
-      playEntry(figure, cursor, beat);
+      playEntry(figure, cursor, beat, context.destination, instrument.value as Instrument);
       cursor += beat * units(figure) / pulse;
     }
-  }).catch(() => { status.textContent = 'No fue posible iniciar el audio.'; });
+  }).catch(() => { status.textContent = 'No se pudo cargar el instrumento.'; });
 }
 soundButton.addEventListener('click', () => {
   soundButton.setAttribute('aria-pressed', String(soundButton.getAttribute('aria-pressed') !== 'true'));
@@ -911,6 +1125,8 @@ function undoEntry(): void {
   if (!previous) return;
   editingIndex = insertionIndex = null;
   project.events = previous;
+  openDescriptions.clear();
+  collapsedMeasures.clear();
   render();
   status.textContent = 'Se deshizo el último cambio.';
 }
@@ -921,31 +1137,96 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   undoEntry();
 });
+function updateTransport(label: string): void {
+  playButtons.forEach(button => { button.textContent = label; });
+  stopButton.disabled = !playback;
+}
+function stopPlayback(): void {
+  if (!playback) return;
+  cancelAnimationFrame(playback.frame);
+  void playback.context.close();
+  playback = null;
+  clearHighlight();
+  updateTransport('▶ Escuchar');
+}
+function changeInstrument(): void {
+  if (!playback) return;
+  const { context, outputs } = playback;
+  for (const voice of ['guitar', 'piano'] as const) {
+    outputs[voice].gain.setTargetAtTime(voice === instrument.value ? 1 : 0, context.currentTime, .005);
+  }
+}
+instrument.addEventListener('change', changeInstrument);
+stopButton.addEventListener('click', stopPlayback);
+
 function playSequence(): void {
+  if (playback) {
+    const session = playback;
+    session.paused = !session.paused;
+    updateTransport(session.paused ? '▶ Continuar' : 'Ⅱ Pausar');
+    const action = session.paused ? session.context.suspend() : session.context.resume();
+    void action.catch(() => {
+      if (playback === session) stopPlayback();
+    });
+    return;
+  }
   if (!project.events.length) { status.textContent = 'Añade notas o carga una práctica antes de reproducir.'; return; }
   if (!window.AudioContext) { status.textContent = 'Este navegador no ofrece reproducción de audio.'; return; }
-  window.clearTimeout(playTimer);
-  audio ??= new AudioContext();
-  void audio.resume().then(() => {
-    const beat = 60 / project.tempo;
-    let cursor = audio!.currentTime + 0.08;
-    const positions = eventPositions(project.events);
-    const start = cursor;
-    project.events.forEach((entry, index) => {
-      const { measure, offset } = positions[index];
-      cursor = start + ((measure - 1) * barLength + offset) / pulse * beat;
-      for (const figure of expand(entry)) {
-        playEntry(figure, cursor, beat);
-        cursor += beat * units(figure) / pulse;
-      }
+  if (imported) { status.textContent = 'Para escuchar esta secuencia, vuelve a la partitura del editor.'; return; }
+  const from = startPoint ?? { bar:0, beat:0 };
+  if (renderTimer) render();
+  clearHighlight();
+  const context = new AudioContext();
+  const outputs = { guitar:context.createGain(), piano:context.createGain() };
+  for (const voice of ['guitar', 'piano'] as const) {
+    outputs[voice].gain.value = instrument.value === voice ? 1 : 0;
+    outputs[voice].connect(context.destination);
+  }
+  const session: Playback = { context, outputs, frame:0, paused:false };
+  playback = session;
+  updateTransport('Ⅱ Pausar');
+  void Promise.all([context.resume(), loadSamples(context)]).then(() => {
+    if (playback !== session) return;
+    const beatSeconds = 60 / project.tempo;
+    const start = context.currentTime + .08;
+    const steps: PlaybackStep[] = [];
+    let end = start;
+    let elapsed = 0;
+    writtenBars.forEach((bar, barIndex) => {
+      bar.forEach((figure, beatIndex) => {
+        if (barIndex < from.bar || barIndex === from.bar && beatIndex < from.beat) return;
+        const time = start + elapsed / pulse * beatSeconds;
+        elapsed += figure.remainder ?? units(figure);
+        if (figure.sourceIndex === undefined && barIndex === writtenBars.length - 1) return;
+        steps.push({ time, bar:barIndex, beat:beatIndex });
+        if (figure.sourceIndex !== undefined && (figure.tie !== 'stop' || steps.length === 1)) {
+          const sound = figure.tie === 'start' ? project.events[figure.sourceIndex] : figure;
+          for (const voice of ['guitar', 'piano'] as const) playEntry(sound, time, beatSeconds, outputs[voice], voice);
+        }
+        end = start + elapsed / pulse * beatSeconds;
+      });
     });
-    playButton.disabled = true;
-    playButton.textContent = '♪ Reproduciendo…';
-    playTimer = window.setTimeout(() => {
-      playButton.disabled = false;
-      playButton.textContent = '▶ Escuchar';
-    }, Math.max(0, (cursor - audio!.currentTime) * 1000));
-  }).catch(() => { status.textContent = 'No fue posible iniciar el audio.'; });
+    let index = 0;
+    function follow(): void {
+      if (playback !== session) return;
+      const now = context.currentTime;
+      if (!session.paused) {
+        if (now >= end) { stopPlayback(); return; }
+        while (index < steps.length && steps[index].time <= now) index++;
+        const step = steps[index - 1];
+        if (step && step !== session.step) {
+          session.step = step;
+          highlightEntry();
+        }
+      }
+      session.frame = requestAnimationFrame(follow);
+    }
+    follow();
+  }).catch(() => {
+    if (playback !== session) return;
+    stopPlayback();
+    status.textContent = 'No se pudo cargar el instrumento.';
+  });
 }
 
 document.querySelectorAll<HTMLButtonElement>('[data-practice]').forEach((button) =>
@@ -978,7 +1259,7 @@ document.querySelector<HTMLButtonElement>('#clear-score')?.addEventListener('cli
 });
 titleInput.addEventListener('input', scheduleRender);
 tempoInput.addEventListener('input', scheduleRender);
-playButton.addEventListener('click', playSequence);
+playButtons.forEach(button => button.addEventListener('click', playSequence));
 document.querySelector<HTMLButtonElement>('#print-score')?.addEventListener('click', () => window.print());
 document.querySelector<HTMLButtonElement>('#save-project')?.addEventListener('click', () => {
   download(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json;charset=utf-8' }), filename(project.title, 'lnv.json'));

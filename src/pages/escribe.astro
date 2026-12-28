@@ -37,14 +37,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <div><h3 class="text-xs font-bold">Secuencia por compás</h3><p class="mt-1 text-[9px] leading-4 text-[var(--text-muted)]">Inserta en el lugar elegido, edita o elimina. Cada compás admite hasta 4 pulsos.</p></div>
               <span id="note-count" class="text-[9px] text-[var(--text-muted)]" aria-live="polite">0 notas</span>
             </div>
-            <ol id="note-list" class="mt-4 max-h-[34rem] space-y-3 overflow-y-auto p-1.5" aria-label="Notas y silencios de la práctica"></ol>
+            <div class="sequence-tools">
+              <button id="sequence-notation" type="button" aria-pressed="false" title="Alternar entre nota y cifrado o solo cifrado">Nota + cifrado</button>
+              <button id="toggle-measures" type="button" aria-pressed="false">Minimizar todos</button>
+            </div>
+            <ol id="note-list" class="mt-3 max-h-[34rem] space-y-3 overflow-y-auto p-1" aria-label="Notas y silencios de la práctica"></ol>
             <button id="insert-at-end" type="button" class="mt-2 w-full rounded-xl border border-dashed border-[var(--border)] px-3 py-2 text-[10px] font-bold text-[var(--accent)] transition hover:bg-neon/10">＋ Insertar al final</button>
             <p id="bar-warning" class="mt-2 hidden rounded-lg border border-amber-400/35 bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-300" role="status" aria-live="polite"></p>
             <p id="empty-sequence" class="rounded-xl border border-dashed border-[var(--border)] px-3 py-5 text-center text-[9px] leading-5 text-[var(--text-muted)]">Carga una práctica de ejemplo o añade tu primera nota.</p>
           </div>
 
           <div class="mt-4 grid grid-cols-2 gap-2">
-            <button id="play-score" type="button" class="rounded-xl border border-neon/40 px-3 py-3 text-[10px] font-bold text-[var(--accent)] transition hover:bg-neon/10">▶ Escuchar</button>
+            <button id="play-score" data-play-score type="button" class="rounded-xl border border-neon/40 px-3 py-3 text-[10px] font-bold text-[var(--accent)] transition hover:bg-neon/10">▶ Escuchar</button>
             <button id="clear-score" type="button" class="rounded-xl border border-[var(--border)] px-3 py-3 text-[10px] font-bold text-[var(--text-muted)] transition hover:border-red-400 hover:text-red-400">Vaciar</button>
           </div>
           <p id="editor-status" class="mt-3 min-h-8 text-[9px] leading-5 text-[var(--text-muted)]" aria-live="polite">Tus cambios se guardan automáticamente en este navegador.</p>
@@ -57,6 +61,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <h2 id="preview-heading" class="mt-1 text-lg font-bold">Partitura + tablatura</h2>
             </div>
             <button id="print-score" type="button" class="rounded-xl border border-[var(--border)] px-3 py-2 text-[9px] font-bold text-[var(--text-primary)] transition hover:border-neon hover:text-[var(--accent)]">Imprimir / Guardar PDF</button>
+          </div>
+
+          <div class="score-transport" role="group" aria-label="Reproducción de la partitura">
+            <button type="button" data-play-score>▶ Escuchar</button>
+            <button type="button" id="stop-score" disabled>■ Detener</button>
+            <select id="score-instrument" aria-label="Instrumento de reproducción">
+              <option value="guitar">Guitarra acústica</option>
+              <option value="piano">Piano</option>
+            </select>
+            <span id="play-position" aria-live="polite">Toca una nota para elegir el inicio</span>
           </div>
 
           <div id="score-paper" class="score-paper rounded-2xl p-4 sm:p-7">
@@ -133,62 +147,166 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .editor-input option { color: #0d2818; background-color: #f6fff8; }
   .practice-load { cursor: pointer; transition: transform .25s, border-color .25s, box-shadow .25s; }
   .practice-load:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 15%, transparent); }
+  .score-transport {
+    position:sticky; z-index:5; top:4.6rem; display:flex; flex-wrap:wrap; align-items:center;
+    gap:.45rem; padding:.65rem; margin-bottom:.8rem; border:1px solid var(--border);
+    border-radius:1rem; background:var(--surface); box-shadow:0 5px 14px #0002;
+  }
+  .score-transport button, .score-transport select {
+    min-height:2.65rem; border:1px solid var(--border); border-radius:.7rem; padding:.5rem .8rem;
+    font-size:.85rem; font-weight:700; color:var(--text-primary); background:var(--control-surface);
+  }
+  .score-transport [data-play-score] { background:var(--accent); color:#062413; }
+  .score-transport button:disabled { opacity:.55; }
+  .score-transport span { font-size:.8rem; color:var(--text-muted); }
+  .score-transport select { min-width:0; max-width:100%; }
+  .score-preview :global(.at-surface) { cursor:pointer; }
+  @media (max-width:639px) {
+    .score-transport button { flex:1; }
+    .score-transport select { flex:1 1 100%; }
+    .score-transport span { flex-basis:100%; }
+  }
+  @media (min-width:1280px) { .score-transport { top:0; } }
   .score-paper { background: #fff; color: #111; min-height: 26rem; overflow-x: auto; }
-  .score-preview { color: #111; }
+  .score-preview { color: #111; position:relative; }
+  .score-preview :global(.score-highlight) {
+    position:absolute; z-index:2; pointer-events:none; border-radius:.45rem;
+    background:#38ee8966; outline:2px solid #078446; box-shadow:0 0 14px #16c26b80;
+    mix-blend-mode:multiply; scroll-margin-top:5rem;
+  }
+  .score-preview :global(.score-highlight.is-selected) {
+    background:#4bb6ff55; outline-color:#1170cc; box-shadow:0 0 12px #108fff75;
+  }
+  .score-preview :global(.score-highlight.is-playing) {
+    background:#a3ff416e; outline-color:#00864a; box-shadow:0 0 12px #1dd377a6;
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .score-preview :global(.score-highlight:not(.is-playing,.is-selected)) { animation:locate-note .65s ease-in-out 2 alternate; }
+    @keyframes locate-note { to { background:#bafa37aa; box-shadow:0 0 20px #40dc65; } }
+  }
   .score-preview :global(svg) { display: block; max-width: 100%; height: auto; }
   .score-preview :global(.at-surface) { color: #111; }
   .score-preview :global(.at-wrap) { overflow-x: auto; }
   .score-preview :global(.at-content) { min-width: 100%; }
-  #note-list li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-  @media (max-width: 480px) {
-    #note-list li { flex-wrap: wrap; align-items: flex-start; }
-    #note-list li > :first-child { min-width: 0; flex: 1 1 100%; }
-    #note-list .sequence-actions { width:100%; justify-content:flex-end; }
-    .score-paper { padding:.75rem; }
-    .score-sticky-panel { min-width:0; }
-  }
-  #note-list .sequence-actions { display: flex; flex-shrink: 0; gap: .35rem; }
-  #note-list li.is-editing { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 18%, transparent); }
-  #note-list li { transition: border-color .22s ease, background-color .22s ease, box-shadow .22s ease, transform .22s ease; }
-  #note-list li:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--control-surface)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent), 0 0 20px color-mix(in srgb, var(--accent) 18%, transparent); transform: translateY(-1px); }
-  #note-list li.is-editing { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--control-surface)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 20%, transparent); }
-  :global(#note-list .sequence-card) { border-color: color-mix(in srgb, var(--measure-color) 46%, transparent); background: color-mix(in srgb, var(--measure-color) 7%, var(--control-surface)); transition: border-color .2s, box-shadow .2s, transform .2s; }
-  :global(#note-list .sequence-card:hover), :global(#note-list .sequence-card.is-editing) { border-color: var(--measure-color); box-shadow: 0 0 0 1px color-mix(in srgb, var(--measure-color) 32%, transparent), 0 0 22px color-mix(in srgb, var(--measure-color) 18%, transparent); transform: translateY(-1px); }
-  #note-list .sequence-note-name { background: color-mix(in srgb, var(--measure-color) 8%, var(--control-surface)); color: var(--text-primary); }
-  #note-list .sequence-note-info { background: color-mix(in srgb, var(--measure-color) 5%, var(--control-surface)); }
-  #note-list .sequence-actions { display: flex; flex: 0 0 auto; flex-direction: row; align-items: center; gap: .5rem; }
-  #note-list .sequence-detail { font-family: "Gabarito", ui-sans-serif, system-ui, sans-serif; }
-  #note-list .sequence-note-name { font-family: "IM Fell English", Georgia, serif; font-size: 1.3rem; font-weight: 700; line-height: 1.2; }
-  #note-list .sequence-note-info { font-family: "Aref Ruqaa", Georgia, serif; font-size: .95rem; line-height: 1.35; }
-  #note-list .sequence-note-info { font-size: .825rem; }
-  #note-list .description-toggle svg { transition: transform .2s ease; }
-  #note-list .description-toggle.is-expanded svg { transform: rotate(180deg); }
-  #note-list .measure-label { color: var(--measure-color); font-family: "Gabarito", ui-sans-serif, system-ui, sans-serif; font-size: .8rem; }
-  :global(#note-list .entry-action) { transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease, background-color .2s ease, color .2s ease; min-height: 2.4rem; min-width: 2.8rem; padding: .5rem .65rem; text-align: center; }
-  :global(#note-list .entry-action:hover) { z-index: 2; transform: scale(1.2); box-shadow: 0 0 18px color-mix(in srgb, var(--measure-color, var(--accent)) 38%, transparent); }
-  :global(#note-list .remove-entry) { color: #ff3548; border-color: rgb(255 53 72 / .48); background: rgb(255 53 72 / .1); box-shadow: 0 0 10px rgb(255 53 72 / .1); }
-  :global(#note-list .remove-entry:hover) { color: #fff; border-color: #ff3548; background: #e5243c; box-shadow: 0 0 0 1px rgb(255 53 72 / .55), 0 0 18px rgb(255 53 72 / .48); transform: scale(1.2); }
-  :global(:root[data-theme='light'] #note-list .sequence-card) { border-color: color-mix(in srgb, var(--measure-color) 70%, #53685a); background: color-mix(in srgb, var(--measure-color) 12%, #dce7de); }
-  :global(:root[data-theme='light'] #note-list .sequence-note-name) { background: color-mix(in srgb, var(--measure-color) 10%, #f4f7f3); color: #14271b; }
-  :global(:root[data-theme='light'] #note-list .sequence-note-info) { background: color-mix(in srgb, var(--measure-color) 16%, #d1ded4); color: #1b3022; }
+  @media (max-width:480px) { .score-paper { padding:.75rem; } }
   :global(:root[data-theme='light']) .editor-input { border-color: var(--control-border); }
   :global(:root[data-theme='light']) #bar-warning { color: #754400; }
   :global(:root[data-theme='light']) #clear-score:hover { color: #a41b35; }
-  :global(:root[data-theme='light'] #note-list :is(.measure-label, .sequence-count)) { color: color-mix(in srgb, var(--measure-color) 40%, #14271b); }
-  :global(:root[data-theme='light'] #note-list .remove-entry) { color: #a41b35; }
-  :global(:root[data-theme='light'] #note-list .remove-entry:hover) { color: #fff; background: #a41b35; }
-  :global(:root[data-theme='light'] #note-list .entry-action:not(.remove-entry)) { color: #253e80; border-color: #6682d0; background: #e2eaff; }
-  :global(:root[data-theme='light'] #note-list .entry-action:not(.remove-entry):hover) { color: #fff; border-color: #3158bd; background: #3158bd; }
-  @media (prefers-reduced-motion: reduce) { #note-list li { transition: none; } }
   @media print {
     :global(body) { background: white !important; color: black !important; }
     :global(body *) { visibility: hidden !important; }
     :global(#score-paper), :global(#score-paper *) { visibility: visible !important; }
     :global(#score-paper) { position: absolute !important; inset: 0 !important; width: 100% !important; min-height: 0 !important; overflow: visible !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
     :global(#score-preview) { overflow: visible !important; }
+    :global(.score-highlight) { display:none !important; }
     :global(#score-preview svg) { max-width: 100% !important; }
     @page { size: letter portrait; margin: 14mm; }
   }
 </style>
 
 
+
+<style is:global>
+  #contenido .sequence-tools { display:flex; gap:.45rem; margin-top:.8rem; flex-wrap:wrap; }
+  #contenido .sequence-tools button {
+    min-height:2.5rem; font-size:.82rem; font-weight:700; padding:.45rem .65rem; border-radius:.7rem;
+  }
+  #contenido .sequence-tools button { flex:1; border:1px solid var(--border); background:var(--control-surface); }
+  #contenido .sequence-tools button[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); }
+  #contenido .sequence-tools button:disabled { opacity:.5; }
+  #note-list .measure-toggle, #note-list .clear-measure {
+    min-height:2.5rem; font-size:.82rem; font-weight:700; padding:.45rem .65rem; border-radius:.7rem;
+  }
+  #note-list .measure-group {
+    border:1px solid color-mix(in srgb, var(--measure-color) 45%, transparent);
+    background:color-mix(in srgb, var(--measure-color) 6%, var(--surface));
+    border-radius:1rem; padding:.4rem;
+  }
+  #note-list .measure-heading { display:flex; align-items:center; gap:.35rem; flex-wrap:wrap; }
+  #note-list .measure-toggle { flex:1; text-align:left; color:var(--measure-color); }
+  #note-list .measure-toggle::before {
+    content:''; display:inline-block; width:.5rem; height:.5rem; margin-right:.65rem;
+    border-right:2px solid; border-bottom:2px solid; transform:rotate(-45deg);
+  }
+  #note-list .measure-toggle[aria-expanded="true"]::before { transform:rotate(45deg); }
+  #note-list .clear-measure { color:#ff8795; background:#e9374915; }
+  #note-list .sequence-card {
+    display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin-top:.4rem;
+    border:1px solid color-mix(in srgb, var(--measure-color) 46%, transparent);
+    padding:1rem; border-radius:1rem;
+    background:color-mix(in srgb, var(--measure-color) 7%, var(--control-surface));
+    box-shadow:0 3px 9px #0002;
+    transition:border-color .2s,box-shadow .2s;
+  }
+  #note-list .sequence-card:hover, #note-list .sequence-card.is-editing {
+    border-color:var(--measure-color);
+    box-shadow:0 0 0 1px color-mix(in srgb,var(--measure-color) 32%,transparent),0 0 22px color-mix(in srgb,var(--measure-color) 18%,transparent);
+  }
+  #note-list .sequence-header {
+    display:flex; align-items:center; justify-content:space-between; gap:.5rem;
+    flex-basis:100%; padding-bottom:.65rem; border-bottom:1px solid var(--border);
+    color:var(--measure-color); font-size:.86rem; font-weight:700;
+  }
+  #note-list .sequence-count {
+    border-radius:1rem; padding:.25rem .6rem; font-size:.75rem;
+    background:color-mix(in srgb,var(--measure-color) 12%,transparent);
+  }
+  #note-list .sequence-note-name {
+    flex-basis:100%; font:700 1.3rem/1.25 "Anonymous Pro",ui-monospace,monospace;
+    padding:.7rem .85rem; border-radius:.65rem; overflow-wrap:anywhere;
+    background:color-mix(in srgb,var(--measure-color) 8%,var(--control-surface));
+    color:var(--text-primary);
+  }
+  #note-list .sequence-actions {
+    display:flex; gap:.5rem; width:100%; align-items:center; padding-top:.6rem;
+    border-top:1px solid var(--border);
+  }
+  #note-list .sequence-actions button {
+    display:grid; place-items:center; width:2.75rem; height:2.75rem; border:1px solid var(--border);
+    border-radius:.8rem; background:var(--control-surface); color:var(--text-primary); transition:background .18s,box-shadow .18s;
+  }
+  #note-list .sequence-actions svg { width:1.25rem; height:1.25rem; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #note-list .description-toggle[aria-expanded="true"] svg { transform:rotate(180deg); }
+  #note-list .sequence-actions .locate-entry {
+    color:var(--measure-color); border-color:color-mix(in srgb,var(--measure-color) 55%,transparent);
+    background:color-mix(in srgb,var(--measure-color) 12%,transparent);
+  }
+  #note-list .sequence-actions .edit-entry { color:#84c6ff; border-color:#589eff99; background:#247bdf26; }
+  #note-list .sequence-actions .remove-entry { margin-left:auto; color:#ff7886; border-color:#ff35488a; background:#ff35481a; }
+  #note-list .sequence-actions button:hover, #note-list .sequence-actions button[aria-pressed="true"] { border-color:currentColor; box-shadow:0 0 12px color-mix(in srgb,currentColor 25%,transparent); background:var(--control-hover); }
+  #note-list .sequence-note-info {
+    flex-basis:100%; padding:.75rem; border-radius:.7rem;
+    background:color-mix(in srgb,var(--measure-color) 9%,var(--surface)); font-size:.95rem; line-height:1.55;
+  }
+  #note-list .sequence-note-info > span { display:block; font-size:1rem; }
+  #note-list .insert-before {
+    margin-top:.75rem; padding:.45rem .75rem; border-radius:.65rem; font-size:.85rem;
+    color:var(--text-primary); border:1px solid var(--border); background:var(--control-surface);
+  }
+  #note-list .insert-before:hover { border-color:var(--accent); }
+  #note-list .mini-tab { margin-top:.7rem; font-family:"Anonymous Pro",ui-monospace,monospace; }
+  #note-list .mini-tab > div { display:grid; grid-template-columns:5rem 1fr; gap:.6rem; align-items:center; min-height:1.85rem; }
+  #note-list .reference-string {
+    min-height:1.85rem; display:grid; place-items:center;
+    background:linear-gradient(var(--text-muted),var(--text-muted)) center/100% 1px no-repeat;
+    font-family:"Anonymous Pro",ui-monospace,monospace;
+    text-align:center;
+  }
+  #note-list .mini-tab b {
+    display:inline-block; min-width:2.1rem; border-radius:.5rem; padding:.08rem .35rem;
+    background:var(--measure-color); color:#061913; font:bold 1.05rem/1.5 "Anonymous Pro",ui-monospace,monospace;
+  }
+  :root[data-theme='light'] #note-list .sequence-card {
+    background:color-mix(in srgb,var(--measure-color) 12%,#dce7de);
+    border-color:color-mix(in srgb,var(--measure-color) 70%,#53685a);
+  }
+  :root[data-theme='light'] #note-list .sequence-note-name { background:#f4f7f3; color:#14271b; }
+  :root[data-theme='light'] #note-list .clear-measure,
+  :root[data-theme='light'] #note-list .sequence-actions .remove-entry { color:#a41b35; }
+  :root[data-theme='light'] #note-list .sequence-actions .edit-entry { color:#1351a0; }
+  @media (max-width:480px) {
+    #note-list .sequence-card { padding:.8rem; }
+    #note-list .sequence-actions { gap:.4rem; }
+    #note-list .measure-toggle, #note-list .clear-measure { font-size:.76rem; padding:.4rem; }
+  }
+</style>
