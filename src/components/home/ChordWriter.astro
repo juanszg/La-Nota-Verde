@@ -1,4 +1,5 @@
 ---
+import '../../styles/chord-board.css';
 import { figures } from '../../data/score';
 ---
 <article id="escribe-tu-acorde" class="tool-card chord-writer glow-hover surface rounded-3xl p-6 sm:p-7">
@@ -99,61 +100,11 @@ import { figures } from '../../data/score';
   #fret-pad button { font-size:1.1rem; box-shadow:0 3px 0 #0004; }
   #fret-pad button:active { transform:translateY(2px); }
   .chord-writer-strings input[data-selected] { outline:2px solid var(--accent); }
-  .writer-board {
-    padding:.8rem; margin-bottom:.75rem; border-radius:1rem; background:linear-gradient(145deg,#28353c,#11191e);
-    color:#faf5e9; box-shadow:inset 0 1px 1px #ffffff30,0 5px 12px #0003; font-size:.9rem;
-  }
-  .writer-board figcaption, .writer-board figcaption span { display:flex; align-items:center; gap:.4rem; }
-  .writer-board figcaption { justify-content:space-between; flex-wrap:wrap; margin-bottom:.65rem; }
-  .writer-board figcaption span { font-size:.8rem; }
-  .writer-board figcaption i { width:.8rem; height:.8rem; border-radius:50%; }
-  .writer-board-grid { display:grid; text-align:center; font:700 .88rem monospace; row-gap:0; }
-  .writer-board-grid :global(.writer-cell) { position:relative; display:grid; place-items:center; min-width:0; height:2rem; }
-  .writer-board-grid :global(.writer-fret) {
-    background:
-      linear-gradient(#6c5846,#fff9df 45%,#908574 75%,#271c14) center/100% var(--gauge) no-repeat,
-      repeating-linear-gradient(177deg,#e593511a 0px,#200e091a 2px,transparent 4px,transparent 7px),
-      linear-gradient(90deg,#402013,#81472c 25%,#64311e 80%,#391c11);
-    border-right:3px solid #c6c5b8; box-shadow:inset -1px 0 #fff9,2px 0 2px #0008;
-  }
-  .writer-board-grid :global(.writer-marker) {
-    z-index:1; display:grid; place-items:center; border-radius:1rem; min-width:1.65rem; height:1.65rem;
-    color:#081822; font-size:.88rem; box-shadow:inset 0 2px 3px #fffa, inset 0 -3px 4px #0003,0 3px 5px #0009;
-  }
-  .writer-board :global(.writer-root) { background:linear-gradient(#dcff92,#9be73f); }
-  .writer-board :global(.writer-note) { background:linear-gradient(#a1edff,#41bfea); }
-  .writer-board-grid :global(.writer-muted) { color:#ddd; font-size:1.1rem; }
-  .writer-piano { overflow-x:auto; }
-  .writer-keys { display:flex; min-width:var(--keyboard-width); position:relative; height:8rem; border-top:5px solid #101318; }
-  .writer-keys :global(span) {
-    flex:1; display:flex; align-items:flex-end; justify-content:center; padding-bottom:.4rem;
-    font:bold .75rem monospace; color:#131c25; background:linear-gradient(#c5c6cd,#fff 50%,#eee);
-    border:1px solid #292c30; border-radius:0 0 .3rem .3rem; box-shadow:inset 0 -4px 2px #0002;
-  }
-  .writer-keys :global(.black) {
-    writing-mode:vertical-rl; font-size:.68rem;
-    position:absolute; height:60%; width:var(--black-width); transform:translateX(-50%);
-    background:linear-gradient(100deg,#101214,#41444a 55%,#101214); box-shadow:0 4px 4px #0006,inset 0 -5px #13161b;
-  }
-  .writer-keys :global(.black.writer-root) {
-    background:linear-gradient(#fff19c,#ffcf32);
-    --key-glow:#ffdb4999;
-  }
-  .writer-keys :global(.black.writer-note) {
-    background:linear-gradient(#ffd08a,#ff943e);
-    --key-glow:#ff983e99;
-  }
-  .writer-keys :global(.black.writer-root), .writer-keys :global(.black.writer-note) {
-    color:#281400;
-    font-size:.8rem;
-    box-shadow:0 0 10px var(--key-glow), 0 4px 5px #0006, inset 0 -4px #0002;
-  }
   @media (pointer:coarse), (max-width:700px) {
     .writer-keypad { display:none; }
     .chord-writer-strings input { font-size:1.1rem; }
     .writer-board { padding:.55rem; }
     .writer-board-grid :global(.writer-marker) { min-width:1.3rem; height:1.3rem; font-size:.75rem; }
-    .writer-keys :global(span) { font-size:.66rem; writing-mode:vertical-rl; }
   }
   .chord-writer-result { min-height:5.25rem; padding:.7rem; background:var(--surface); border:1px solid var(--border); border-radius:.75rem; font-size:.85rem; }
   .chord-writer-result strong { color:var(--accent); font-size:1.15rem; }
@@ -199,8 +150,13 @@ import { figures } from '../../data/score';
   }
 </style>
 
+<script>
+  import * as chordTools from '../../scripts/chords';
+  Object.assign(window, { chordTools });
+</script>
 <script is:inline>
-  (() => {
+  document.addEventListener("DOMContentLoaded", () => {
+    const { tuning, pitches, octaved, validFret, drawFretboard, drawPiano, recognizeChord } = window.chordTools;
     const panel = document.querySelector('.chord-writer');
     const fields = [...panel.querySelectorAll('input')];
     const outputs = [...panel.querySelectorAll('output')];
@@ -221,90 +177,10 @@ import { figures } from '../../data/score';
       modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
     }
     modes.forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
-    const tuning = [40, 45, 50, 55, 59, 64];
-    const pitches = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
-    const octaved = midi => pitches[midi % 12] + (Math.floor(midi / 12) - 1);
-    // Semitone signatures relative to the root, with explicit names for compound intervals.
-    const patterns = [
-      ['', 'mayor', '0 4 7', '1 · 3 · 5'], ['m', 'menor', '0 3 7', '1 · ♭3 · 5'],
-      ['dim', 'disminuido', '0 3 6', '1 · ♭3 · ♭5'], ['aug', 'aumentado', '0 4 8', '1 · 3 · ♯5'],
-      ['sus2', 'suspendido de segunda', '0 2 7', '1 · 2 · 5'], ['sus4', 'suspendido de cuarta', '0 5 7', '1 · 4 · 5'],
-      ['5', 'quinta', '0 7', '1 · 5'],
-      ['6', 'mayor con sexta', '0 4 7 9', '1 · 3 · 5 · 6'], ['m6', 'menor con sexta', '0 3 7 9', '1 · ♭3 · 5 · 6'],
-      ['7', 'séptima dominante', '0 4 7 10', '1 · 3 · 5 · ♭7'], ['maj7', 'séptima mayor', '0 4 7 11', '1 · 3 · 5 · 7'],
-      ['m7', 'menor séptima', '0 3 7 10', '1 · ♭3 · 5 · ♭7'], ['m(maj7)', 'menor con séptima mayor', '0 3 7 11', '1 · ♭3 · 5 · 7'],
-      ['m7♭5', 'semidisminuido', '0 3 6 10', '1 · ♭3 · ♭5 · ♭7'], ['dim7', 'disminuido séptima', '0 3 6 9', '1 · ♭3 · ♭5 · 𝄫7'],
-      ['add9', 'mayor con novena añadida', '0 2 4 7', '1 · 3 · 5 · 9'], ['madd9', 'menor con novena añadida', '0 2 3 7', '1 · ♭3 · 5 · 9'],
-      ['7sus4', 'séptima suspendida', '0 5 7 10', '1 · 4 · 5 · ♭7'],
-      ['9', 'novena dominante', '0 2 4 7 10', '1 · 3 · 5 · ♭7 · 9'], ['maj9', 'novena mayor', '0 2 4 7 11', '1 · 3 · 5 · 7 · 9'],
-      ['m9', 'menor novena', '0 2 3 7 10', '1 · ♭3 · 5 · ♭7 · 9'],
-      ['7♭9', 'séptima con novena bemol', '0 1 4 7 10', '1 · 3 · 5 · ♭7 · ♭9'],
-      ['7♯9', 'séptima con novena sostenida', '0 3 4 7 10', '1 · 3 · 5 · ♭7 · ♯9'],
-      ['11', 'undécima dominante', '0 2 4 5 7 10', '1 · 3 · 5 · ♭7 · 9 · 11'],
-      ['m11', 'menor undécima', '0 2 3 5 7 10', '1 · ♭3 · 5 · ♭7 · 9 · 11'],
-      ['13', 'decimotercera dominante', '0 2 4 7 9 10', '1 · 3 · 5 · ♭7 · 9 · 13'],
-    ].map(([suffix, quality, degrees, formula]) => ({suffix, quality, intervals:degrees.split(' ').map(Number), formula}));
     let sounding = [];
-    const validFret = value => /^(x|[0-9]{1,2})$/i.test(value);
-    function drawPiano(root) {
-      const low = Math.min(40, ...sounding);
-      const high = Math.max(64, ...sounding);
-      const first = Math.floor(low / 12) * 12;
-      const end = Math.floor(high / 12) * 12 + 12;
-      const whites = (end - first) / 12 * 7;
-      keys.style.setProperty('--keyboard-width', whites * 1.2 + 'rem');
-      keys.style.setProperty('--black-width', 64 / whites + '%');
-      keys.replaceChildren();
-      let whiteIndex = 0;
-      for (let midi = first; midi < end; midi++) {
-        const key = document.createElement('span');
-        if ([1,3,6,8,10].includes(midi % 12)) {
-          key.classList.add('black');
-          key.style.left = whiteIndex / whites * 100 + '%';
-        } else {
-          whiteIndex++;
-        }
-        if (sounding.includes(midi)) {
-          key.classList.add(midi % 12 === root ? 'writer-root' : 'writer-note');
-          key.textContent = octaved(midi);
-        }
-        keys.append(key);
-      }
-      keys.setAttribute('aria-label', 'Piano · ' + sounding.map(octaved).join(' · '));
-    }
     function drawInstruments(frets, root) {
-      drawPiano(root);
-      const pressed = [...new Set(frets.filter(f => validFret(f) && Number(f) > 0).map(Number))].sort((a,b) => a - b);
-      const first = pressed[0] || 1;
-      const last = pressed.at(-1) || first;
-      const columns = [];
-      if (last - first < 6) {
-        for (let fret = first; fret <= Math.max(last, first + 3); fret++) columns.push(fret);
-      } else {
-        pressed.forEach((fret,i) => {
-          if (i && fret - pressed[i - 1] > 1) columns.push(null);
-          columns.push(fret);
-        });
-      }
-      const header = columns.map(fret => '<span>' + (fret ?? '…') + '</span>').join('');
-      const rows = [];
-      const description = [];
-      for (let i = 5; i >= 0; i--) {
-        const fret = frets[i];
-        const midi = tuning[i] + Number(fret);
-        const marker = validFret(fret) && fret !== 'x'
-          ? '<span class="writer-marker ' + (midi % 12 === root ? 'writer-root' : 'writer-note') + '">' + pitches[midi % 12] + '</span>'
-          : '';
-        const label = (6-i) + '.ª';
-        if (fret === 'x') description.push(label + ' silenciada');
-        else if (marker) description.push(label + ', traste ' + Number(fret) + ', ' + octaved(midi) + (midi % 12 === root ? ', raíz' : ''));
-        const cells = columns.map(position => '<span class="writer-cell writer-fret" style="--gauge:' + (2 + (5-i)*.5) + 'px">' + (position === Number(fret) && marker ? marker : '') + '</span>').join('');
-        rows.push('<span class="writer-cell">' + label + '</span><span class="writer-cell writer-muted">' +
-          (marker && Number(fret) === 0 ? marker : fret === 'x' ? '×' : '') + '</span>' + cells);
-      }
-      grid.style.gridTemplateColumns = '1.7rem 1.8rem repeat(' + columns.length + ',minmax(0,1fr))';
-      grid.innerHTML = '<span></span><span>0/x</span>' + header + rows.join('');
-      grid.setAttribute('aria-label', 'Diapasón. ' + description.join('; '));
+      drawPiano(keys, sounding, root);
+      drawFretboard(grid, frets, root);
     }
     function update() {
       const frets = fields.map(input => input.value.trim().toLowerCase() || 'x');
@@ -328,31 +204,17 @@ import { figures } from '../../data/score';
         name.textContent = invalid ? 'Usa un traste de dos cifras como máximo o X' : 'Ingresa un traste para comenzar';
         return;
       }
-      const bass = Math.min(...sounding) % 12;
-      const classes = [...new Set(sounding.map(midi => midi % 12))];
-      const matches = [];
-      for (const root of classes) {
-        const intervals = classes.map(pc => (pc - root + 12) % 12).sort((a,b) => a-b).join(' ');
-        for (const pattern of patterns) {
-          const exact = pattern.intervals.join(' ') === intervals;
-          const omitted = !exact && pattern.intervals.length >= 4 && pattern.intervals.includes(7) &&
-            pattern.intervals.filter(i => i !== 7).join(' ') === intervals;
-          if (exact || omitted) matches.push({...pattern,root,omitted});
-        }
-      }
-      matches.sort((a,b) => Number(a.omitted) - Number(b.omitted) || Number(b.root === bass) - Number(a.root === bass));
-      const format = match => pitches[match.root] + match.suffix + (bass !== match.root ? '/' + pitches[bass] : '') + (match.omitted ? ' (sin quinta)' : '');
-      const best = matches[0];
+      const { bass, classes, best, names } = recognizeChord(sounding);
       drawInstruments(frets, best?.root);
       if (!best) {
         name.textContent = classes.length === 1 ? 'Nota ' + pitches[bass] : 'Sin coincidencia en las fórmulas de acordes';
         detail.textContent += (send.title ? ' · ' : '') + 'Bajo · ' + octaved(Math.min(...sounding));
         return;
       }
-      name.textContent = format(best);
+      name.textContent = names[0];
       detail.textContent = (send.title ? send.title + ' · ' : '') + best.quality + ' · Raíz ' + pitches[best.root] + ' · Bajo ' + octaved(Math.min(...sounding)) + ' · ' +
         (best.root === bass ? 'Posición fundamental' : 'Bajo distinto de la raíz (inversión)') + ' · ' + best.formula;
-      if (matches.length > 1) alternatives.textContent = 'También puede leerse como ' + matches.slice(1).map(format).join(', ');
+      if (names.length > 1) alternatives.textContent = 'También puede leerse como ' + names.slice(1).join(', ');
     }
     const pad = panel.querySelector('#fret-pad');
     const toggle = panel.querySelector('[data-toggle-pad]');
@@ -410,7 +272,7 @@ import { figures } from '../../data/score';
       update();
       fields[0].focus();
     });
-  })();
+  });
 </script>
 
 

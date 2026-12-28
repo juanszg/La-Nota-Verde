@@ -1,0 +1,104 @@
+---
+import RhythmControls from './RhythmControls.astro';
+const strings = ['Mi','Si','Sol','Re','La','Mi'];
+---
+<div id="note-entry-controls" class="mt-6">
+  <p id="edit-hint" aria-live="polite"></p>
+  <div class="editor">
+  <section class="card" id="nota">
+    <header><div class="cifra" aria-live="polite"></div><h2>Nota individual</h2></header>
+    <div class="six strings" role="group" aria-label="Cuerda">{strings.map((name,i) =>
+      <button data-string={i+1} aria-label={`Cuerda ${i+1}, ${name}`}>{i+1}ª<small>{name}</small></button>)}</div>
+    <input class="fret" inputmode="numeric" maxlength="2" value="0" aria-label="Traste">
+    <div class="frets">{Array.from({length:14},(_,i)=><button data-fret={i}>{i}</button>)}</div>
+    <p class="hint">Escribe el traste y pulsa Enter. ↑ ↓ cambian de cuerda.</p>
+    <RhythmControls />
+    <div class="actions"><button class="add" id="add-note">Añadir nota</button><button class="rest" id="add-rest">Añadir silencio</button></div>
+  </section>
+
+  <section class="card" id="acorde">
+    <header><div class="cifra" aria-live="polite"></div><h2>Acorde</h2></header>
+    <input class="quick" placeholder="x32010" aria-label="Tablatura rápida, de la 6ª a la 1ª">
+    <p class="hint">De la 6ª a la 1ª; x = no suena. Trastes de 2 cifras: separa con espacios.</p>
+    <div class="tab">{strings.map((name,i)=><label class="row"><span>{i+1}ª</span><span class="wire"><input inputmode="numeric" maxlength="2" placeholder="x" aria-label={`Cuerda ${i+1}, ${name}`}/></span></label>)}</div>
+    <div class="instrument-switch" role="group" aria-label="Vista del acorde">
+      <button type="button" data-instrument="board" aria-controls="edit-board" aria-pressed="true">Diapasón</button>
+      <button type="button" data-instrument="piano" aria-controls="edit-piano" aria-pressed="false">Piano</button>
+    </div>
+    <div id="edit-piano" hidden>
+      <div class="piano-navigation">
+        <button type="button" data-shift="-1" aria-label="Notas más graves">←</button>
+        <span>Desliza y toca para añadir o quitar</span>
+        <button type="button" data-shift="1" aria-label="Notas más agudas">→</button>
+      </div>
+      <div class="writer-board writer-piano">
+        <div class="writer-keys" role="group" aria-label="Piano"></div>
+      </div>
+      <p class="hint" id="piano-message" role="status"></p>
+    </div>
+    <div id="edit-board" class="writer-board" hidden><div class="writer-board-grid" role="img"></div></div>
+    <RhythmControls />
+    <div class="actions"><button class="add">Añadir acorde</button><button class="clear">Limpiar</button></div>
+  </section>
+</div>
+  <div class="rhythm-bar">
+    <span id="rhythm-total" aria-live="polite"></span>
+    <button type="button" id="entry-sound" aria-pressed="true">Sonido</button>
+    <button type="button" id="undo-entry">Deshacer</button>
+  </div>
+  <p id="edit-warning" role="alert" hidden></p>
+  <button id="cancel-edit" class="hidden">Cancelar edición</button>
+</div>
+<style>
+#note-entry-controls {scroll-margin-top:5.5rem;--card:var(--surface);--line:var(--border);--ink:var(--text-primary);--soft:var(--text-muted);--key:var(--accent);--keyink:#072118;--hot:var(--accent);}
+#edit-hint:not(:empty),#edit-warning:not([hidden]),#cancel-edit {margin-block:.75rem;}
+#note-entry-controls[data-editing] .card:not([hidden]) {border-color:var(--accent);}
+[hidden]{display:none!important;}
+.editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;max-width:900px;margin:auto}
+.card{min-width:0;container-type:inline-size;display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--card) linear-gradient(var(--line) 1px,transparent 1px) 0 0/28px 28px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cifra{font:700 52px/1 'Anonymous Pro',monospace;color:var(--hot);min-height:52px}
+h2{font-size:12px;color:var(--soft);text-align:right}
+button,input,:global(.rhythms button),:global(.durs button),:global(.mods button){font:700 14px 'Space Mono',monospace;border-radius:10px;border:1px solid var(--line)}
+button,:global(.rhythms button),:global(.durs button),:global(.mods button){cursor:pointer;background:var(--control-surface);color:var(--ink);padding:6px 2px}
+button[aria-pressed=true]:not([data-midi]),:global(.rhythms button[aria-pressed=true]),:global(.durs button[aria-pressed=true]),:global(.mods button[aria-pressed=true]),.add{background:var(--key);color:var(--keyink)}
+input{background:var(--surface);color:var(--ink);padding:9px;width:100%;text-align:center}
+:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+.piano-navigation{display:flex;align-items:center;gap:.5rem;justify-content:space-between;margin-bottom:.55rem;text-align:center;font-size:.8rem;color:var(--soft)}
+.piano-navigation button{flex:0 0 44px;height:44px;font-size:1.25rem}
+.piano-navigation button:disabled{opacity:.45;cursor:default}
+#edit-piano .writer-piano{padding:.45rem;margin-bottom:0;scrollbar-width:thin;touch-action:pan-x pan-y}
+#piano-message:not(:empty){margin-top:.5rem;font-size:.85rem;color:var(--text-primary)}
+.cifra{overflow-wrap:anywhere;min-width:0}
+.instrument-switch{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.six{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.six button{line-height:1.3}
+small,:global(.durs small),:global(.pats small){display:block;font-size:10px;opacity:.75}
+.frets{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.tab{display:grid;gap:2px}
+.row{display:grid;grid-template-columns:28px 1fr;align-items:center;gap:6px}
+.wire{background:linear-gradient(var(--soft),var(--soft)) center/100% 1px no-repeat;text-align:center}
+.wire input{width:52px;padding:3px}
+#add-note {background:#5bbaff;color:#062b49}
+#add-rest {background:#ffda62;color:#493100}
+.clear {background:#d62d42;color:white}
+.actions button {min-height:46px;box-shadow:0 3px 6px #0003}
+.actions button:hover {filter:brightness(1.08)}
+.actions button:active {transform:translateY(1px)}
+.rhythm-bar {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin-top:.8rem;font-size:.8rem}
+.rhythm-bar span {margin-right:auto}
+.rhythm-bar button {padding:.55rem .7rem;font-size:.8rem}
+.rhythm-bar button:disabled {opacity:.5}
+.actions{display:flex;gap:6px;margin-top:auto}
+.actions button{padding:11px;flex:1}
+.hint{font-size:11px;color:var(--soft)}
+@media (max-width:639px) {
+  .card {padding:.85rem .55rem;border-radius:1rem;box-shadow:0 3px 10px #0002}
+  #edit-piano {margin-inline:-.4rem;min-width:0}
+  #edit-piano .writer-piano {padding:.2rem;border-radius:.75rem}
+  .piano-navigation {padding-inline:.35rem}
+  .cifra {font-size:clamp(1.8rem,9vw,3.25rem)}
+  #edit-board {overflow-x:auto;padding:.45rem}
+  #edit-board .writer-board-grid {min-width:17rem}
+}
+</style>

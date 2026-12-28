@@ -1,0 +1,65 @@
+---
+import { figures } from '../data/score';
+import { modifiers, patterns, type Figure } from '../data/rhythm';
+
+function beam(values: Figure[]) {
+  const points = values.map((_, index) => 8 + index * 44 / (values.length - 1));
+  let bars = `M11 8H55`;
+  values.forEach((figure, i) => {
+    if (figure.duration !== 16) return;
+    const next = values[i + 1]?.duration === 16;
+    const previous = values[i - 1]?.duration === 16;
+    if (next || !previous) bars += `M${points[i] + 3} 13h${next ? points[i + 1] - points[i] : i ? -6 : 6}`;
+  });
+  return { points, bars };
+}
+---
+<div class="durs" role="group" aria-label="Duración">
+  {figures.map(({value,name,beats}) => (
+    <button type="button" data-duration={value} aria-pressed={value===4} aria-label={name} title={name}>
+      <svg viewBox="0 0 22 32" fill="currentColor" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <ellipse cx="8" cy={value===1?18:25} rx="6" ry="4.3" fill={value<=2?'none':'currentColor'}/>
+        {value>1 && <path d="M14 25V3"/>}
+        {[8,16,32].map((threshold,i) => value>=threshold && <path fill="none" d={`M14 ${3+i*5}q8 4 5 10`}/>)}
+      </svg><small>{beats.split(' ')[0]}</small>
+    </button>
+  ))}
+</div>
+<div class="mods" role="group" aria-label="Modificador">
+  {modifiers.map(modifier => <button type="button" data-modifier={modifier} aria-pressed={modifier==='Normal'}>{modifier}</button>)}
+</div>
+<details class="rhythms">
+  <summary>Patrón rítmico · <span>Una figura</span></summary>
+  <div class="pats" role="group" aria-label="Patrones de un pulso">
+    <button type="button" data-pattern="" aria-pressed="true">Una figura</button>
+    {Object.entries(patterns).map(([name, values]) => {
+      const { points, bars } = beam(values);
+      return <button type="button" data-pattern={name} aria-pressed="false">
+        <svg viewBox="0 0 60 30" fill="currentColor" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          {points.map((x,i) => <>
+            <ellipse cx={x} cy="26" rx="3.6" ry="2.8"/><path d={`M${x+3} 26V8`}/>
+            {(values[i] as Figure).modifier==='Puntillo' && <circle cx={x+8} cy="24" r="1.6"/>}
+          </>)}
+          <path fill="none" d={bars}/>
+          {(name==='Tresillo'||name==='Seisillo') && <text x="30" y="6" font-size="8" stroke="none">{values.length}</text>}
+        </svg>
+        <small>{name}</small>
+      </button>;
+    })}
+  </div>
+</details>
+<style>
+  .durs,.mods,.pats {display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mods {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mods button,.pats button {font-size:.8rem;min-height:40px}
+  .durs svg,.pats svg {width:22px;height:32px;display:block;margin:auto}
+  .pats svg {width:54px;height:30px}
+  .pats {margin-top:.5rem}
+  .pats small {font-size:.72rem;line-height:1.3}
+  summary {font-size:.85rem;cursor:pointer;padding:.65rem .75rem;border:1px solid var(--line);border-radius:.65rem;color:var(--ink)}
+  summary span {color:var(--hot);font-weight:700}
+  @container (min-width:330px) {
+    .durs {grid-template-columns:repeat(6,minmax(0,1fr))}
+    .mods {grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+</style>
