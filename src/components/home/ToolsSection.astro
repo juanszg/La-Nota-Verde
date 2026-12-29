@@ -1,5 +1,6 @@
 ---
 import ChordWriter from "./ChordWriter.astro";
+import CircleOfFifths from "./CircleOfFifths.astro";
 const chords = [
   { name: 'A7', root: '5.ª cuerda', shape: 'x 0 2 0 2 0', frets: ['x','0','2','0','2','0'] },
   { name: 'Am7', root: '5.ª cuerda', shape: 'x 0 2 0 1 0', frets: ['x','0','2','0','1','0'] },
@@ -199,6 +200,7 @@ const chordColor = (name: string): string => {
         </div>
       </article>
 
+      <CircleOfFifths />
       <ChordWriter />
       <article class="tool-card ear-card tool-zen-compact glow-hover surface rounded-3xl p-6 sm:p-7">
         <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">04 / Juego de oído</span><span class="text-2xl">耳</span></div>
@@ -376,46 +378,41 @@ const chordColor = (name: string): string => {
     requestAnimationFrame(()=>titles.forEach(title=>{const box=title.getBoundingClientRect();if(box.top<innerHeight&&box.bottom>0)reveal(title);}));
   })();
 </script>
-<script is:inline>
+<script>
+  import { playClick } from '../../scripts/metronome';
   (() => {
-    const bpm = document.querySelector('#metro-bpm');
-    const toggle = document.querySelector('#metro-toggle');
-    const meter = document.querySelector('#metro-meter');
-    const tone = document.querySelector('#metro-tone');
-    const beats = document.querySelector('#metro-beats');
+    const bpm = document.querySelector<HTMLInputElement>('#metro-bpm');
+    const toggle = document.querySelector<HTMLButtonElement>('#metro-toggle');
+    const meter = document.querySelector<HTMLSelectElement>('#metro-meter');
+    const tone = document.querySelector<HTMLSelectElement>('#metro-tone');
+    const beats = document.querySelector<HTMLElement>('#metro-beats');
     if (!bpm || !toggle || !meter || !tone || !beats) return;
-    let context, timer = 0, beat = 0, tapTimes = [];
-    const updateBpm = () => { document.querySelector('#metro-bpm-value').innerHTML = `${bpm.value} <small class="text-xs">BPM</small>`; };
-    const dial=document.querySelector('#metro-dial'),dialValue=document.querySelector('#metro-dial-value'),haptic=document.querySelector('#metro-haptic');
+    let context: AudioContext, timer = 0, beat = 0, tapTimes: number[] = [];
+    const updateBpm = () => { document.querySelector('#metro-bpm-value')!.innerHTML = `${bpm.value} <small class="text-xs">BPM</small>`; };
+    const dial=document.querySelector<HTMLElement>('#metro-dial')!,dialValue=document.querySelector<HTMLElement>('#metro-dial-value')!,haptic=document.querySelector<HTMLInputElement>('#metro-haptic')!;
     let lastVibration=0;
     const syncDial=()=>{dial.setAttribute('aria-valuenow',bpm.value);dial.setAttribute('aria-valuetext',`${bpm.value} BPM`);dialValue.textContent=bpm.value;dial.style.setProperty('--dial-angle',`${-135+(Number(bpm.value)-30)/210*270}deg`);};
-    const setTempo=value=>{const next=Math.max(30,Math.min(240,Math.round(value)));if(next===Number(bpm.value))return;bpm.value=next;bpm.dispatchEvent(new Event('input'));};
-    let drag=null;
+    const setTempo=(value:number)=>{const next=Math.max(30,Math.min(240,Math.round(value)));if(next===Number(bpm.value))return;bpm.value=String(next);bpm.dispatchEvent(new Event('input'));};
+    let drag: {id:number; x:number; y:number; start:number} | null = null;
     dial.addEventListener('pointerdown',event=>{if(event.button!==0)return;drag={id:event.pointerId,x:event.clientX,y:event.clientY,start:Number(bpm.value)};dial.setPointerCapture(event.pointerId);dial.focus({preventScroll:true});});
     dial.addEventListener('pointermove',event=>{if(drag&&event.pointerId===drag.id)setTempo(drag.start+(drag.y-event.clientY+event.clientX-drag.x)/3);});
     const endDrag=()=>{drag=null;};dial.addEventListener('pointerup',endDrag);dial.addEventListener('pointercancel',endDrag);dial.addEventListener('lostpointercapture',endDrag);
-    dial.addEventListener('keydown',event=>{const changes={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10};if(event.key in changes){event.preventDefault();setTempo(Number(bpm.value)+changes[event.key]);}else if(event.key==='Home'||event.key==='End'){event.preventDefault();setTempo(event.key==='Home'?30:240);}});
+    dial.addEventListener('keydown',event=>{const changes={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10};if(event.key in changes){event.preventDefault();setTempo(Number(bpm.value)+changes[event.key as keyof typeof changes]);}else if(event.key==='Home'||event.key==='End'){event.preventDefault();setTempo(event.key==='Home'?30:240);}});
     dial.addEventListener('wheel',event=>{if(document.activeElement!==dial)return;event.preventDefault();setTempo(Number(bpm.value)+(event.deltaY<0?1:-1));},{passive:false});
-    const supported=typeof navigator.vibrate==='function';if(!supported){haptic.checked=false;haptic.disabled=true;document.querySelector('#metro-haptic-info').textContent='Este navegador no permite vibración.';}
+    const supported=typeof navigator.vibrate==='function';if(!supported){haptic.checked=false;haptic.disabled=true;document.querySelector('#metro-haptic-info')!.textContent='Este navegador no permite vibración.';}
     bpm.addEventListener('input',()=>{syncDial();const now=performance.now();if(supported&&haptic.checked&&matchMedia('(pointer:coarse), (max-width:1024px)').matches&&now-lastVibration>65){lastVibration=now;try{navigator.vibrate(12);}catch{}}});
     syncDial();
     const drawBeats = () => { beats.innerHTML = Array.from({length:Number(meter.value)},(_,i)=>`<span class="metro-beat ${i===beat?'is-current':''} ${i===0?'is-accent':''}" aria-hidden="true"></span>`).join(''); };
     const tick = () => {
-      const now = context.currentTime;
-      const accent = beat === 0;
-      const osc = context.createOscillator(), gain = context.createGain();
-      osc.type = tone.value === 'digital' ? 'square' : tone.value === 'bell' ? 'sine' : 'triangle';
-      osc.frequency.value = tone.value === 'bell' ? (accent ? 1320 : 990) : tone.value === 'wood' ? (accent ? 880 : 620) : (accent ? 1100 : 760);
-      gain.gain.setValueAtTime(.0001,now); gain.gain.exponentialRampToValueAtTime(accent ? .22 : .14,now+.004); gain.gain.exponentialRampToValueAtTime(.0001,now+(tone.value === 'bell' ? .22 : .075));
-      osc.connect(gain).connect(context.destination); osc.start(now); osc.stop(now+(tone.value === 'bell' ? .24 : .08));
+      playClick(context, context.currentTime, beat === 0, tone.value);
       drawBeats(); beat=(beat+1)%Number(meter.value);
     };
     const start = async () => { context ||= new AudioContext(); if(context.state==='suspended') await context.resume(); beat=0; tick(); timer=window.setInterval(tick,60000/Number(bpm.value)); toggle.textContent='■ Detener metrónomo'; toggle.setAttribute('aria-pressed','true'); };
     const stop = () => { clearInterval(timer); timer=0; beat=0; toggle.textContent='▶ Iniciar metrónomo'; toggle.setAttribute('aria-pressed','false'); drawBeats(); };
     bpm.addEventListener('input',()=>{updateBpm();if(timer){clearInterval(timer);timer=window.setInterval(tick,60000/Number(bpm.value));}});
-    document.querySelector('#metro-minus').addEventListener('click',()=>{bpm.value=Math.max(30,Number(bpm.value)-1);bpm.dispatchEvent(new Event('input'));});
-    document.querySelector('#metro-plus').addEventListener('click',()=>{bpm.value=Math.min(240,Number(bpm.value)+1);bpm.dispatchEvent(new Event('input'));});
-    document.querySelector('#metro-tap').addEventListener('click',()=>{const now=Date.now();tapTimes=[...tapTimes.filter(t=>now-t<2500),now].slice(-5);if(tapTimes.length>1){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]);bpm.value=Math.max(30,Math.min(240,Math.round(60000/(gaps.reduce((a,b)=>a+b,0)/gaps.length))));bpm.dispatchEvent(new Event('input'));}});
+    document.querySelector('#metro-minus')!.addEventListener('click',()=>{bpm.value=String(Math.max(30,Number(bpm.value)-1));bpm.dispatchEvent(new Event('input'));});
+    document.querySelector('#metro-plus')!.addEventListener('click',()=>{bpm.value=String(Math.min(240,Number(bpm.value)+1));bpm.dispatchEvent(new Event('input'));});
+    document.querySelector('#metro-tap')!.addEventListener('click',()=>{const now=Date.now();tapTimes=[...tapTimes.filter(t=>now-t<2500),now].slice(-5);if(tapTimes.length>1){const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]);setTempo(60000/(gaps.reduce((a,b)=>a+b,0)/gaps.length));}});
     meter.addEventListener('change',()=>{beat=0;drawBeats();if(timer){clearInterval(timer);timer=window.setInterval(tick,60000/Number(bpm.value));}});
     toggle.addEventListener('click',()=>timer?stop():start()); drawBeats(); updateBpm();
   })();

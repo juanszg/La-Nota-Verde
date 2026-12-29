@@ -1,10 +1,14 @@
 ---
+import ProgressionBuilder from '../../components/guitar/ProgressionBuilder.astro';
+import FretMemory from '../../components/guitar/FretMemory.astro';
+import StrumTrainer from '../../components/guitar/StrumTrainer.astro';
 import GuitarTechniques from '../../components/guitar/GuitarTechniques.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import ScaleControls from '../../components/guitar/ScaleControls.astro';
 const stringNames = ['1ª','2ª','3ª','4ª','5ª','6ª'];
 const openMidi = [64,59,55,50,45,40];
 const sharpNotes = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
-const frets = Array.from({ length: 16 }, (_, index) => index);
+const frets = Array.from({ length: 25 }, (_, index) => index);
 const tuningButtons = [
   { id: 'standard', label: 'Estándar', tuning: 'E · B · G · D · A · E' },
   { id: 'drop-d', label: 'Drop D', tuning: 'E · B · G · D · A · D' },
@@ -23,20 +27,21 @@ const tuningButtons = [
     <section class="guitar-layout-grid mt-7">
       <div class="guitar-primary-content">
         <article id="escalas" data-guitar-section tabindex="-1" class="guitar-highlight-card surface rounded-2xl p-4 sm:p-6">
-          <div class="flex flex-wrap items-center justify-between gap-3"><div><div class="flex flex-wrap items-center gap-3"><p class="guitar-section-title josefin-heading">Resalta notas</p><span id="active-scale-label" class="scale-context">Escala activa: ninguna</span><span id="relative-minor-label" class="relative-minor-context" hidden></span></div><p class="guitar-section-copy mt-1">Elige tonalidad y escala aquí; las etiquetas muestran el intervalo desde la tónica.</p></div><div class="flex flex-wrap gap-2"><button type="button" id="toggle-other-notes" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[9px] font-bold transition hover:border-neon" aria-pressed="false" disabled>Mostrar las demás notas</button><button type="button" id="show-all-notes" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[9px] font-bold hover:border-neon">Todas</button><button type="button" id="clear-notes" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[9px] font-bold hover:border-neon">Ninguna</button></div></div>
-          <div class="scale-select-grid mt-4 grid max-w-[22rem] grid-cols-[8rem_13rem] gap-4">
-            <label class="guitar-select-label">Tonalidad<select id="scale-root" class="guitar-select compact-scale-select"><option value="0">C</option><option value="1">C♯</option><option value="2">D</option><option value="3">D♯</option><option value="4">E</option><option value="5">F</option><option value="6">F♯</option><option value="7">G</option><option value="8">G♯</option><option value="9">A</option><option value="10">A♯</option><option value="11">B</option></select></label>
-            <label class="guitar-select-label">Escala<select id="scale-type" class="guitar-select compact-scale-select"><option value="major">Mayor</option><option value="minor">Menor natural (eólica)</option><option value="harmonic-minor">Menor armónica</option><option value="melodic-minor">Menor melódica</option><option value="major-pentatonic">Pentatónica mayor</option><option value="minor-pentatonic">Pentatónica menor</option><option value="blues">Blues menor</option></select></label>
+          <div class="flex flex-wrap items-center justify-between gap-3"><div><div class="flex flex-wrap items-center gap-3"><p class="guitar-section-title josefin-heading"><span>Resalta</span> notas</p><span id="active-scale-label" class="scale-context">Escala activa: ninguna</span><span id="relative-minor-label" class="relative-minor-context" hidden></span></div><p class="guitar-section-copy mt-1">Elige tonalidad y escala aquí; las etiquetas muestran el intervalo desde la tónica.</p></div><div class="flex flex-wrap gap-2"><button type="button" id="toggle-other-notes" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[9px] font-bold transition hover:border-neon" aria-pressed="false" disabled>Mostrar las demás notas</button><button type="button" id="show-all-notes" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[9px] font-bold hover:border-neon">Todas</button><button type="button" id="clear-notes" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[9px] font-bold hover:border-neon">Ninguna</button></div></div>
+          <div class="mt-4">
+            <ScaleControls prefix="scale">
+              <label class="guitar-select-label scale-type-label">Escala<select id="scale-type" class="guitar-select compact-scale-select"><option value="major">Mayor</option><option value="minor">Menor natural (eólica)</option><option value="harmonic-minor">Menor armónica</option><option value="melodic-minor">Menor melódica</option><option value="major-pentatonic">Pentatónica mayor</option><option value="minor-pentatonic">Pentatónica menor</option><option value="blues">Blues menor</option></select></label>
+            </ScaleControls>
           </div>
           <button type="button" id="show-scale" class="mt-3 w-full rounded-xl bg-neon px-4 py-3 text-xs font-bold text-ink transition hover:bg-white">Aplicar escala e intervalos</button>
           <div id="scale-degree-legend" class="mt-4 flex flex-wrap gap-x-3 gap-y-2 text-[9px] text-[var(--text-muted)]" aria-live="polite"><span class="flex items-center gap-2"><i class="legend-dot degree-1"></i> I · Tónica</span></div>
-          <div id="note-filters" class="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-12">{sharpNotes.map((note, pitch) => <button type="button" data-pitch-filter={pitch} aria-pressed="false" class="note-filter control-surface grid min-h-14 grid-rows-[auto_auto] place-items-center gap-0.5 rounded-lg border border-[var(--border)] py-2 transition hover:border-neon hover:text-[var(--accent)]"><span class="note-filter-name text-xs font-bold">{note}</span><small class="note-filter-interval text-[8px] font-medium text-[var(--text-muted)]">—</small></button>)}<button type="button" data-pitch-filter="0" data-octave-filter="true" aria-pressed="false" hidden class="note-filter control-surface grid min-h-14 grid-rows-[auto_auto] place-items-center gap-0.5 rounded-lg border py-2"><span class="note-filter-name text-xs font-bold">C</span><small class="note-filter-interval">VIII · 8ª J</small></button></div>
+          <div id="note-filters" class="mt-4" role="group" aria-label="Notas de la escala">{sharpNotes.map((note, pitch) => <button type="button" data-pitch-filter={pitch} aria-pressed="false" class="note-filter control-surface grid min-h-14 grid-rows-[auto_auto] place-items-center gap-0.5 rounded-lg border border-[var(--border)] py-2 transition hover:border-neon hover:text-[var(--accent)]"><span class="note-filter-name text-xs font-bold">{note}</span><small class="note-filter-interval text-[8px] font-medium text-[var(--text-muted)]">—</small></button>)}<button type="button" data-pitch-filter="0" data-octave-filter="true" aria-pressed="false" hidden class="note-filter control-surface grid min-h-14 grid-rows-[auto_auto] place-items-center gap-0.5 rounded-lg border py-2"><span class="note-filter-name text-xs font-bold">C</span><small class="note-filter-interval">VIII · 8ª J</small></button></div>
         </article>
 
         
 
         <article id="diapason" data-guitar-section tabindex="-1" class="guitar-board-card surface min-w-0 rounded-2xl p-4 sm:p-6">
-          <div class="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p class="guitar-section-title josefin-heading">Notas en el diapasón</p><p class="guitar-section-copy mt-1">Trastes 0–15 · pulsa una nota para escucharla · el traste 12 marca la octava.</p></div><p class="guitar-section-copy">Afinación: <strong id="tuning-caption" class="text-[var(--text-primary)]">E · B · G · D · A · E</strong></p></div>
+          <div class="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p class="guitar-section-title josefin-heading"><span>Notas</span> en el diapasón</p><p class="guitar-section-copy mt-1">Trastes 0–20 · pulsa una nota para escucharla · el traste 12 marca la octava.</p></div><p class="guitar-section-copy">Afinación: <strong id="tuning-caption" class="text-[var(--text-primary)]">E · B · G · D · A · E</strong></p></div>
           <div class="fretboard-panel rounded-xl p-2 sm:p-3"><button id="fretboard-fullscreen" type="button" class="fullscreen-button" aria-label="Expandir diapasón a pantalla completa" title="Pantalla completa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/></svg></button>
             <section id="zen-header" class="zen-header" aria-hidden="true">
               <div class="zen-topline"><div><p class="zen-kicker">MODO ZEN · ESTUDIO DE ESCALA</p><h2 id="zen-scale-title" class="zen-scale-title">Elige una escala para comenzar</h2></div><div class="zen-zoom-control" role="group" aria-label="Escala visual del diapasón"><span>Escalado</span><div class="zen-zoom-options"><button type="button" data-zen-zoom="1.1" aria-pressed="false">10%</button><button type="button" data-zen-zoom="1.15" aria-pressed="false">15%</button><button type="button" data-zen-zoom="1.2" class="is-active" aria-pressed="true">20%</button><button type="button" data-zen-zoom="1.25" aria-pressed="false">25%</button></div></div></div>
@@ -45,7 +50,7 @@ const tuningButtons = [
             <div class="fretboard-scroll" tabindex="0" aria-label="Diapasón. En móvil, desliza horizontalmente para recorrer los trastes.">
               <div id="fretboard" class="fretboard">
                 <div id="fretboard-strings" class="fretboard-strings">{stringNames.map((label, stringIndex) => <div class="fret-row guitar-string" data-string-index={stringIndex} data-open-midi={openMidi[stringIndex]}><span class="string-label">{label}</span>{frets.map((fret) => { const midi = openMidi[stringIndex] + fret; return <button type="button" data-fret={fret} data-midi={midi} data-pitch={midi % 12} aria-label={`${sharpNotes[midi % 12]}, cuerda ${stringIndex + 1}, traste ${fret}`} class:list={["fret-note", fret === 0 ? 'open-note' : '', fret === 12 ? 'octave-fret' : '']}><span class="fret-note-name">{sharpNotes[midi % 12]}</span><small class="fret-note-interval" aria-hidden="true"></small></button>; })}</div>)}</div>
-                <div class="fret-row fret-ruler"><span class="string-label">TRASTE</span>{frets.map((fret) => <span class:list={["fret-number", fret === 12 ? 'octave-number' : '', fret === 0 ? 'open-number' : '']}>{fret}</span>)}</div>
+                <div class="fret-row fret-ruler"><span class="string-label">TRASTE</span>{frets.map((fret) => <span data-fret={fret} class:list={["fret-number", fret === 12 ? 'octave-number' : '', fret === 0 ? 'open-number' : '']}>{fret}</span>)}</div>
               </div>
             </div>
             <p class="mt-3 text-center text-[9px] leading-4 text-white/55">Primera cuerda (aguda) arriba · sexta cuerda (grave) abajo</p>
@@ -54,7 +59,7 @@ const tuningButtons = [
 
         
               <article id="afinacion" data-guitar-section tabindex="-1" class="guitar-tuning-card surface rounded-2xl p-4 sm:p-6">
-          <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="guitar-section-title josefin-heading">Afinación</p><p class="guitar-section-copy mt-1">El diapasón se actualiza con cada afinación.</p></div><div class="flex flex-wrap gap-2" aria-label="Orientación y notación"><button type="button" id="handedness-toggle" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[10px] font-bold transition hover:border-neon hover:text-[var(--accent)]" aria-pressed="false">Mano derecha</button><button type="button" id="accidental-toggle" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[10px] font-bold transition hover:border-neon hover:text-[var(--accent)]" aria-pressed="false">♯ Sostenidos</button></div></div>
+          <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="guitar-section-title josefin-heading"><span>Afi</span>nación</p><p class="guitar-section-copy mt-1">El diapasón se actualiza con cada afinación.</p></div><div class="flex flex-wrap gap-2" aria-label="Orientación y notación"><button type="button" id="handedness-toggle" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[10px] font-bold transition hover:border-neon hover:text-[var(--accent)]" aria-pressed="false">Mano derecha</button><button type="button" id="accidental-toggle" class="rounded-lg border border-[var(--border)] px-3 py-2 text-[10px] font-bold transition hover:border-neon hover:text-[var(--accent)]" aria-pressed="false">♯ Sostenidos</button></div></div>
           <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{tuningButtons.map((item) => <button type="button" data-tuning={item.id} aria-pressed={item.id === 'standard' ? 'true' : 'false'} class:list={["tuning-option rounded-xl border px-3 py-3 text-left transition hover:-translate-y-0.5", item.id === 'standard' ? 'is-active border-neon' : 'border-[var(--border)]']}><span class="block text-xs font-bold">{item.label}</span><span class="mt-1 block text-[8px] text-[var(--text-muted)]">{item.tuning}</span></button>)}</div>
         </article>
 
@@ -64,8 +69,8 @@ const tuningButtons = [
 
         <details id="lectura" data-guitar-section tabindex="-1" class="guitar-read-card rounded-2xl border border-neon/25 bg-neon/5 p-3 sm:p-4"><summary class="cursor-pointer rounded-xl border border-neon/30 px-4 py-3 text-center text-sm font-bold text-[var(--accent)] transition hover:bg-neon/10">Cómo leerlo</summary><ul class="guitar-section-copy mt-3 space-y-2 px-2 leading-5"><li><strong class="text-[var(--text-primary)]">Cada traste</strong> sube un semitono.</li><li><strong class="text-[var(--text-primary)]">Traste 12</strong> repite la nota al aire una octava arriba.</li><li><strong class="text-[var(--text-primary)]">♯ / ♭</strong> cambia la escritura, no el sonido del traste.</li><li><strong class="text-[var(--text-primary)]">Afinaciones</strong> cambian la nota de cada cuerda al aire.</li></ul></details>
         <article id="acordes" data-guitar-section tabindex="-1" class="guitar-chords-card chord-harmony-card rounded-2xl border border-neon/20 bg-neon/5 p-4 sm:p-5">
-          <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="guitar-section-title josefin-heading">Acordes de la escala</p><h2 id="chord-scale-title" class="guitar-section-heading mt-1">Aplica una escala</h2><p class="guitar-section-copy mt-1 leading-5">Selecciona un grado; en Formas 6ª–4ª, pasa o pulsa la tónica para aislar su digitación.</p></div><div class="flex flex-wrap items-end gap-2"><label class="guitar-select-label">Armonía<select id="chord-mode" class="guitar-select"><option value="triad">Tríadas naturales</option><option value="seventh">Con 7ma</option></select></label><button id="chord-voicing-toggle" type="button" class="voicing-toggle" aria-pressed="false" aria-label="Mostrar formas con tónica en las cuerdas sexta, quinta y cuarta" title="Mostrar las formas del acorde desde las cuerdas 6ª, 5ª y 4ª">Formas 6ª–4ª</button></div></div>
-          <div id="chord-scale-list" class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4" aria-live="polite"><p class="col-span-full py-3 text-center text-[9px] text-[var(--text-muted)]">Elige una tonalidad y aplica la escala para ver sus acordes.</p></div>
+          <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="guitar-section-title josefin-heading"><span>Acordes</span> de la escala</p><h2 id="chord-scale-title" class="guitar-section-heading mt-1">Aplica una escala</h2><p class="guitar-section-copy mt-1 leading-5">Selecciona un grado; en Formas 6ª–4ª, pasa o pulsa la tónica para aislar su digitación.</p></div><div class="flex flex-wrap items-end gap-2"><label class="guitar-select-label">Armonía<select id="chord-mode" class="guitar-select"><option value="triad">Tríadas naturales</option><option value="seventh">Con 7ma</option></select></label><button id="chord-voicing-toggle" type="button" class="voicing-toggle" aria-pressed="false" aria-label="Mostrar formas con tónica en las cuerdas sexta, quinta y cuarta" title="Mostrar las formas del acorde desde las cuerdas 6ª, 5ª y 4ª">Formas 6ª–4ª</button></div></div>
+          <div id="chord-scale-list" class="mt-4" role="group" aria-label="Acordes de la escala" aria-live="polite"><p class="col-span-full py-3 text-center text-[9px] text-[var(--text-muted)]">Elige una tonalidad y aplica la escala para ver sus acordes.</p></div>
           <p id="chord-selection-hint" class="mt-3 min-h-4 text-center text-[9px] text-[var(--text-muted)]">El diapasón mostrará las notas del acorde elegido.</p>
         </article>
         <article id="ajustes" data-guitar-section tabindex="-1" class="guitar-settings-card rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 sm:p-5">
@@ -78,14 +83,17 @@ const tuningButtons = [
         <a href="/herramientas" class="block rounded-xl border border-[var(--border)] px-4 py-3 text-center text-[10px] font-bold text-[var(--text-muted)] transition hover:border-neon hover:text-[var(--accent)]">Ir a las herramientas musicales →</a>
       </aside>
     </section>
-<section id="modos" data-guitar-section tabindex="-1" class="greek-reference"><main class="gref-wrap"><h2 class="josefin-heading">Modos griegos en el diapasón</h2><p class="gref-sub">Afinación estándar E A D G B e · trastes 0 a 15</p><div class="gref-controls"><div class="gref-modes" id="gref-modes" role="group" aria-label="Modo"></div><label>Tónica <select id="gref-root"></select></label><div class="gref-seg"><button id="gref-notes" type="button" aria-pressed="true">Notas</button><button id="gref-degrees" type="button" aria-pressed="false">Grados</button></div></div><section class="gref-info" aria-live="polite"><h3 id="gref-title"></h3><p class="gref-par" id="gref-parent"></p><div class="gref-degs" id="gref-degs"></div><p class="gref-char" id="gref-char"></p></section><div class="gref-scroll"><div class="gref-board" id="gref-board"></div></div><p class="gref-hint">El círculo con aro es la tónica. Cada color es un grado.</p></main></section>
+    <FretMemory />
+    <StrumTrainer />
+    <ProgressionBuilder />
+<section id="modos" data-guitar-section tabindex="-1" class="greek-reference"><main class="gref-wrap"><h2 class="josefin-heading"><span>Modos griegos</span> en el diapasón</h2><p class="gref-sub">Afinación estándar E A D G B e</p><div class="gref-controls"><div class="gref-modes" id="gref-modes" role="group" aria-label="Modo"></div><ScaleControls prefix="gref" /><div class="gref-seg"><button id="gref-notes" type="button" aria-pressed="true">Notas</button><button id="gref-degrees" type="button" aria-pressed="false">Grados</button></div></div><section class="gref-info" aria-live="polite"><h3 id="gref-title"></h3><p class="gref-par" id="gref-parent"></p><div class="gref-degs" id="gref-degs"></div><p class="gref-char" id="gref-char"></p></section><div class="gref-scroll"><div class="gref-board" id="gref-board"></div></div><p class="gref-hint">El círculo con aro es la tónica. Cada color es un grado.</p></main></section>
     <GuitarTechniques />
   </main>
 <style is:global>
   [data-guitar-section] { scroll-margin-top:5.5rem; }
   .josefin-heading, .greek-reference .josefin-heading { font-family:'Josefin Slab',Georgia,serif; font-weight:700; }
   .page-title.josefin-heading { letter-spacing:-.02em; }
-  .guitar-section-title{color:var(--accent);font-size:1.5rem;font-weight:800;letter-spacing:.12em;line-height:1.25;text-transform:uppercase}.guitar-section-heading{font-size:1.5rem;font-weight:800;line-height:1.25}.guitar-section-copy{color:var(--text-muted);font-size:.85rem}.guitar-select-label{display:grid;gap:.4rem;color:var(--text-primary);font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.guitar-select{min-height:2.75rem;min-width:8rem;border:1px solid rgb(99 245 140 / .42);border-radius:.7rem;background:#10271a;padding:.65rem .8rem;color:#f2fff5;font:600 .9rem 'Space Mono',monospace;letter-spacing:normal;text-transform:none;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .035);transition:border-color .18s,background .18s,box-shadow .18s,transform .18s}.guitar-select:hover{border-color:#63f58c;background:#163322;box-shadow:0 0 0 3px rgb(99 245 140 / .13),0 0 18px rgb(99 245 140 / .12);transform:translateY(-1px)}.guitar-select:focus-visible{outline:2px solid #9affb6;outline-offset:2px}.guitar-select option{background:#10271a;color:#f2fff5}.guitar-interval-toggle{display:flex;min-height:2.75rem;align-items:center;gap:.8rem;border:1px solid rgb(99 245 140 / .42);border-radius:.7rem;padding:.65rem .8rem;color:#f2fff5;font-size:.85rem;font-weight:700;transition:border-color .18s,background .18s,box-shadow .18s,transform .18s}.guitar-interval-toggle:hover{border-color:#63f58c;background:rgb(99 245 140 / .08);box-shadow:0 0 16px rgb(99 245 140 / .13);transform:translateY(-1px)}.guitar-interval-toggle input{width:1.15rem;height:1.15rem;accent-color:#63f58c}.greek-reference{--bg:#08150f;--panel:#0d1f16;--line:#1f3a2c;--text:#d9ecdf;--mute:#7fa08b;--string:#9db8a6;--fret:#2c4d3b;--cell:56px;background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;padding:28px 20px 48px}.greek-reference *{box-sizing:border-box;margin:0}.greek-reference .gref-wrap{max-width:1000px;margin:auto}.greek-reference h2{font-family:'Space Mono',monospace;font-size:1.5rem;color:var(--accent,#63f58c)}.greek-reference .gref-sub{color:var(--mute);font-size:.85rem;margin-top:4px}.greek-reference .gref-controls{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;margin:22px 0 18px}.greek-reference .gref-modes{display:flex;flex-wrap:wrap;gap:6px}.greek-reference button,.greek-reference select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer;font-size:.8rem}.greek-reference button[aria-pressed=true]{background:var(--text);color:var(--bg);font-weight:700}.greek-reference .gref-seg{display:flex}.greek-reference .gref-seg button{border-radius:0}.greek-reference .gref-seg button:first-child{border-radius:6px 0 0 6px}.greek-reference .gref-seg button:last-child{border-radius:0 6px 6px 0}.greek-reference label{color:var(--mute);font-size:.8rem;display:flex;gap:8px;align-items:center}.greek-reference .gref-info{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}.greek-reference .gref-info h3{font-family:'Space Mono',monospace;font-size:1.5rem;color:var(--accent,#63f58c)}.greek-reference .gref-par{color:var(--mute);font-size:.85rem;margin:3px 0 14px}.greek-reference .gref-degs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}.greek-reference .gref-deg{border-top:3px solid var(--c);padding-top:8px}.greek-reference .gref-deg b{display:block;font-size:1.25rem}.greek-reference .gref-deg span{color:var(--mute);font-size:.75rem}.greek-reference .gref-char{margin-top:14px;color:var(--mute);font-size:.85rem;line-height:1.5;max-width:70ch}.greek-reference .gref-scroll{overflow-x:auto;padding-bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px}.greek-reference .gref-board{display:grid;grid-template-columns:repeat(16,var(--cell));min-width:calc(var(--cell)*16);padding:12px 8px 6px}.greek-reference .gref-cell{height:44px;position:relative;display:flex;align-items:center;justify-content:center;border-right:2px solid var(--fret)}.greek-reference .gref-cell:before{content:'';position:absolute;left:0;right:0;top:50%;height:var(--t);background:var(--string);opacity:.55}.greek-reference .gref-cell.f0{border-right:5px solid var(--text)}.greek-reference .gref-cell.f0:before{left:50%}.greek-reference .gref-sl{position:absolute;left:0;color:var(--mute);font-size:.65rem}.greek-reference .gref-note{position:relative;z-index:1;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;font-weight:700;color:#06120b;background:var(--c);transition:transform .15s}.greek-reference .gref-note:hover{transform:scale(1.15)}.greek-reference .gref-note.root{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c)}.greek-reference .gref-note.open{width:30px;height:30px}.greek-reference .gref-num{height:26px;text-align:center;font-size:.72rem;color:var(--mute);display:flex;align-items:center;justify-content:center}.greek-reference .gref-mk{height:22px;display:flex;align-items:center;justify-content:center;gap:6px}.greek-reference .gref-mk i{width:8px;height:8px;border-radius:50%;background:var(--fret)}.greek-reference .gref-hint{color:var(--mute);font-size:.75rem;margin-top:10px}@media(max-width:640px){.greek-reference .gref-degs{grid-template-columns:repeat(4,1fr)}}
+  .guitar-section-title{color:var(--accent);font-size:1.5rem;font-weight:800;letter-spacing:.12em;line-height:1.25;text-transform:uppercase}.guitar-section-heading{font-size:1.5rem;font-weight:800;line-height:1.25}.guitar-section-copy{color:var(--text-muted);font-size:.85rem}.guitar-select-label{display:grid;gap:.4rem;color:var(--text-primary);font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.guitar-select{min-height:2.75rem;min-width:8rem;border:1px solid rgb(99 245 140 / .42);border-radius:.7rem;background:#10271a;padding:.65rem .8rem;color:#f2fff5;font:600 .9rem 'Space Mono',monospace;letter-spacing:normal;text-transform:none;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .035);transition:border-color .18s,background .18s,box-shadow .18s,transform .18s}.guitar-select:hover{border-color:#63f58c;background:#163322;box-shadow:0 0 0 3px rgb(99 245 140 / .13),0 0 18px rgb(99 245 140 / .12);transform:translateY(-1px)}.guitar-select:focus-visible{outline:2px solid #9affb6;outline-offset:2px}.guitar-select option{background:#10271a;color:#f2fff5}.guitar-interval-toggle{display:flex;min-height:2.75rem;align-items:center;gap:.8rem;border:1px solid rgb(99 245 140 / .42);border-radius:.7rem;padding:.65rem .8rem;color:#f2fff5;font-size:.85rem;font-weight:700;transition:border-color .18s,background .18s,box-shadow .18s,transform .18s}.guitar-interval-toggle:hover{border-color:#63f58c;background:rgb(99 245 140 / .08);box-shadow:0 0 16px rgb(99 245 140 / .13);transform:translateY(-1px)}.guitar-interval-toggle input{width:1.15rem;height:1.15rem;accent-color:#63f58c}.greek-reference{--bg:#08150f;--panel:#0d1f16;--line:#1f3a2c;--text:#d9ecdf;--mute:#7fa08b;--string:#9db8a6;--fret:#2c4d3b;--cell:56px;background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;padding:28px 20px 48px}.greek-reference *{box-sizing:border-box;margin:0}.greek-reference .gref-wrap{max-width:1000px;margin:auto}.greek-reference h2{font-family:'Space Mono',monospace;font-size:1.5rem;color:var(--accent,#63f58c)}.greek-reference .gref-sub{color:var(--mute);font-size:.85rem;margin-top:4px}.greek-reference .gref-controls{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;margin:22px 0 18px}.greek-reference .gref-modes{display:flex;flex-wrap:wrap;gap:6px}.greek-reference button,.greek-reference select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer;font-size:.8rem}.greek-reference button[aria-pressed=true]{background:var(--text);color:var(--bg);font-weight:700}.greek-reference .gref-seg{display:flex}.greek-reference .gref-seg button{border-radius:0}.greek-reference .gref-seg button:first-child{border-radius:6px 0 0 6px}.greek-reference .gref-seg button:last-child{border-radius:0 6px 6px 0}.greek-reference label{color:var(--mute);font-size:.8rem;display:flex;gap:8px;align-items:center}.greek-reference .gref-info{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}.greek-reference .gref-info h3{font-family:'Space Mono',monospace;font-size:1.5rem;color:var(--accent,#63f58c)}.greek-reference .gref-par{color:var(--mute);font-size:.85rem;margin:3px 0 14px}.greek-reference .gref-degs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}.greek-reference .gref-deg{border-top:3px solid var(--c);padding-top:8px}.greek-reference .gref-deg b{display:block;font-size:1.25rem}.greek-reference .gref-deg span{color:var(--mute);font-size:.75rem}.greek-reference .gref-char{margin-top:14px;color:var(--mute);font-size:.85rem;line-height:1.5;max-width:70ch}.greek-reference .gref-scroll{overflow-x:auto;padding-bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px}.greek-reference .gref-board{display:grid;grid-template-columns:repeat(var(--columns, 21),var(--cell));min-width:calc(var(--cell)*var(--columns, 21));padding:12px 8px 6px}.greek-reference .gref-cell{height:44px;position:relative;display:flex;align-items:center;justify-content:center;border-right:2px solid var(--fret)}.greek-reference .gref-cell:before{content:'';position:absolute;left:0;right:0;top:50%;height:var(--t);background:var(--string);opacity:.55}.greek-reference .gref-cell.f0{border-right:5px solid var(--text)}.greek-reference .gref-cell.f0:before{left:50%}.greek-reference .gref-sl{position:absolute;left:0;color:var(--mute);font-size:.65rem}.greek-reference .gref-note{position:relative;z-index:1;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:.72rem;font-weight:700;color:#06120b;background:var(--c);transition:transform .15s}.greek-reference .gref-note:hover{transform:scale(1.15)}.greek-reference .gref-note.root{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c)}.greek-reference .gref-note.open{width:30px;height:30px}.greek-reference .gref-num{height:26px;text-align:center;font-size:.72rem;color:var(--mute);display:flex;align-items:center;justify-content:center}.greek-reference .gref-mk{height:22px;display:flex;align-items:center;justify-content:center;gap:6px}.greek-reference .gref-mk i{width:8px;height:8px;border-radius:50%;background:var(--fret)}.greek-reference .gref-hint{color:var(--mute);font-size:.75rem;margin-top:10px}@media(max-width:640px){.greek-reference .gref-degs{grid-template-columns:repeat(4,1fr)}}
 </style></BaseLayout>
 
 <style>
@@ -116,8 +124,9 @@ const tuningButtons = [
   .fullscreen-button svg { width:1.2rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .fretboard-scroll { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-color: #247844 #0a1710; }
   .fretboard { width: max-content; min-width: 100%; }
-  .fret-row { display: grid; grid-template-columns: 4rem repeat(16, minmax(2.8rem, 3.25rem)); width: max-content; }
+  .fret-row { display: grid; grid-template-columns: 4rem repeat(var(--columns, 21), minmax(2.8rem, 3.25rem)); width: max-content; }
   .string-label, .fret-number { position: sticky; left: 0; z-index: 2; display: grid; place-items: center; background: #0a1710; color: #63f58c; font-family: 'Kode Mono', monospace; font-size: .62rem; font-weight: 700; }
+  .fret-row > .beyond-board { display:none; }
   .fret-number { position: static; height: 2.2rem; border-inline-end: 2px solid rgb(207 255 220 / .2); color: rgb(255 255 255 / .68); }
   .fret-number.open-number { border-inline-end: 5px solid #d9ecdf; color:#d9ecdf; }
   .octave-number { background: rgb(99 245 140 / .15); color: #63f58c; }
@@ -176,8 +185,8 @@ const tuningButtons = [
   :global(.chord-spanish) { color:#c8f6d3; font-size:12px; font-weight:700; }
   :global(.chord-quality) { color:rgb(235 255 241 / .76); font-size:10px; line-height:1.3; }
   :global(.chord-formula) { color:#a6efff; font-size:10px; font-weight:700; line-height:1.25; white-space:nowrap; }
-.greek-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}.greek-mode-tabs,.greek-view-toggle{display:flex;flex-wrap:wrap;gap:.35rem}.greek-mode-tabs button,.greek-view-toggle button,.greek-root-control select{border:1px solid rgb(114 255 155 / .2);border-radius:.55rem;padding:.5rem .7rem;background:#08190f;color:#d9ecdf;font-size:.62rem;font-weight:700}.greek-mode-tabs button[aria-pressed="true"],.greek-view-toggle button[aria-pressed="true"]{border-color:#72ff9b;background:#72ff9b;color:#07100b}.greek-root-control{display:flex;align-items:center;gap:.5rem;color:#a8c4b1;font-size:.62rem}.greek-mode-info{margin:1rem 0;border:1px solid rgb(114 255 155 / .15);border-radius:.8rem;padding:1rem;background:#0b1c12}.greek-mode-info h3{font-size:1rem;font-weight:800}.greek-mode-info>p{margin-top:.4rem;color:#91a99a;font-size:.65rem;line-height:1.7}.greek-degree-list{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.5rem;margin-top:.8rem}.greek-degree{border-top:3px solid var(--mode-color);padding-top:.35rem}.greek-degree b{display:block;font-size:.9rem}.greek-degree small{color:#8ea695;font-size:.55rem}.greek-board-scroll{overflow-x:auto;border:1px solid rgb(114 255 155 / .15);border-radius:.8rem;background:#0b1c12;padding:.5rem}.greek-board{display:grid;grid-template-columns:repeat(16,minmax(42px,1fr));min-width:690px}.greek-board-cell{height:2.7rem;position:relative;display:grid;place-items:center;border-right:2px solid rgb(114 255 155 / .12)}.greek-board-cell::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgb(213 220 207 / .38)}.greek-board-cell.fret-zero{border-right:5px solid #d9ecdf}.greek-board-cell.fret-zero::before{left:50%}.greek-board-string-label{position:absolute;left:.25rem;z-index:2;color:#72ff9b;font-size:.55rem;font-weight:800}.greek-board-note{position:relative;z-index:1;display:grid;width:1.8rem;height:1.8rem;place-items:center;border-radius:50%;color:#07100b;background:var(--mode-color);font-size:.58rem;font-weight:900}.greek-board-note.is-root{outline:2px solid #07100b;box-shadow:0 0 0 4px var(--mode-color),0 0 14px var(--mode-color)}.greek-board-note.is-open{width:1.65rem;height:1.65rem}.greek-fret-number{height:1.5rem;display:grid;place-items:center;color:#90a997;font-size:.58rem}@media(max-width:700px){.greek-degree-list{grid-template-columns:repeat(4,1fr)}}  .legend-dot { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:var(--degree-color, #16db65); }
-  @media (max-width: 640px) { .fret-note-name { font-size:calc(.62rem * var(--fret-note-scale,1)); } .fret-row { grid-template-columns: 3.5rem repeat(16, minmax(2.55rem, 2.8rem)); } .guitar-string::after { left: 3.5rem; } .fretboard.is-left-handed .guitar-string::after { left: 0; right: 3.5rem; } .fret-note { height: 3rem; font-size: .62rem; } }
+.greek-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}.greek-mode-tabs,.greek-view-toggle{display:flex;flex-wrap:wrap;gap:.35rem}.greek-mode-tabs button,.greek-view-toggle button,.greek-root-control select{border:1px solid rgb(114 255 155 / .2);border-radius:.55rem;padding:.5rem .7rem;background:#08190f;color:#d9ecdf;font-size:.62rem;font-weight:700}.greek-mode-tabs button[aria-pressed="true"],.greek-view-toggle button[aria-pressed="true"]{border-color:#72ff9b;background:#72ff9b;color:#07100b}.greek-root-control{display:flex;align-items:center;gap:.5rem;color:#a8c4b1;font-size:.62rem}.greek-mode-info{margin:1rem 0;border:1px solid rgb(114 255 155 / .15);border-radius:.8rem;padding:1rem;background:#0b1c12}.greek-mode-info h3{font-size:1rem;font-weight:800}.greek-mode-info>p{margin-top:.4rem;color:#91a99a;font-size:.65rem;line-height:1.7}.greek-degree-list{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.5rem;margin-top:.8rem}.greek-degree{border-top:3px solid var(--mode-color);padding-top:.35rem}.greek-degree b{display:block;font-size:.9rem}.greek-degree small{color:#8ea695;font-size:.55rem}.greek-board-scroll{overflow-x:auto;border:1px solid rgb(114 255 155 / .15);border-radius:.8rem;background:#0b1c12;padding:.5rem}.greek-board{display:grid;grid-template-columns:repeat(var(--columns, 21),minmax(42px,1fr));min-width:690px}.greek-board-cell{height:2.7rem;position:relative;display:grid;place-items:center;border-right:2px solid rgb(114 255 155 / .12)}.greek-board-cell::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgb(213 220 207 / .38)}.greek-board-cell.fret-zero{border-right:5px solid #d9ecdf}.greek-board-cell.fret-zero::before{left:50%}.greek-board-string-label{position:absolute;left:.25rem;z-index:2;color:#72ff9b;font-size:.55rem;font-weight:800}.greek-board-note{position:relative;z-index:1;display:grid;width:1.8rem;height:1.8rem;place-items:center;border-radius:50%;color:#07100b;background:var(--mode-color);font-size:.58rem;font-weight:900}.greek-board-note.is-root{outline:2px solid #07100b;box-shadow:0 0 0 4px var(--mode-color),0 0 14px var(--mode-color)}.greek-board-note.is-open{width:1.65rem;height:1.65rem}.greek-fret-number{height:1.5rem;display:grid;place-items:center;color:#90a997;font-size:.58rem}@media(max-width:700px){.greek-degree-list{grid-template-columns:repeat(4,1fr)}}  .legend-dot { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:var(--degree-color, #16db65); }
+  @media (max-width: 640px) { .fret-note-name { font-size:calc(.62rem * var(--fret-note-scale,1)); } .fret-row { grid-template-columns: 3.5rem repeat(var(--columns, 21), minmax(2.55rem, 2.8rem)); } .guitar-string::after { left: 3.5rem; } .fretboard.is-left-handed .guitar-string::after { left: 0; right: 3.5rem; } .fret-note { height: 3rem; font-size: .62rem; } }
   @media (prefers-reduced-motion: reduce) { .fret-note, .tuning-option { transition: none; } }
 </style>
 
@@ -213,8 +222,10 @@ const tuningButtons = [
   .fretboard-panel.is-all-notes:not(.is-circle-display) .fret-note { color:var(--all-note-ink,#07100b); background:var(--all-note-color,#72ff9b); box-shadow:0 0 12px color-mix(in srgb,var(--all-note-color,#72ff9b) 45%,transparent); }
   .fretboard-panel.is-all-notes .fret-note-name { color:var(--all-note-ink,#07100b); }
   .compact-scale-select { min-width:0; min-height:2.2rem; padding:.38rem .5rem; font-size:.72rem; line-height:1.1; }
-  #scale-root.compact-scale-select { width:8rem; }
-  #scale-type.compact-scale-select { width:13rem; }
+  .scale-type-label { grid-column:1/-1; grid-row:1; min-width:0; }
+  #scale-type.compact-scale-select { width:100%; min-width:0; min-height:44px; font-size:.85rem; }
+  .fret-note.outside-position .fret-note-name { visibility:hidden; }
+  .fret-note.outside-position { pointer-events:none; }
   #toggle-other-notes,#show-all-notes,#clear-notes { min-height:2.5rem; padding:.55rem .85rem; font:700 .8rem 'Space Mono',monospace; }
   .compact-scale-select,.scale-context,.relative-minor-context { font-family:'Space Mono',monospace; }
   .relative-minor-context { border:1px solid rgb(255 179 107 / .55); border-radius:999px; padding:.3rem .55rem; color:#ffb36b; background:rgb(255 179 107 / .08); font-size:.58rem; font-weight:800; white-space:nowrap; }
@@ -230,19 +241,9 @@ const tuningButtons = [
   .guitar-layout-grid { grid-template-areas:'highlight' 'settings' 'tuning' 'board' 'chords' 'read' 'tools'; }
   @media(min-width:640px){.guitar-layout-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'highlight highlight' 'settings tuning' 'board board' 'chords chords' 'read read' 'tools tools'}}
   @media(min-width:900px){.guitar-chords-card .chord-harmony-card{max-width:100%}}
-  :global(.chord-card) { aspect-ratio:auto; min-height:8.5rem; padding:10px; }
-  :global(.chord-degree) { font-size:10px; }
-  :global(.chord-quality),:global(.chord-formula) { font-size:10px; }
-  :global(.chord-spanish) { font-size:12px; }
-  :global(.chord-american) { font-size:16px; }
-  @media(max-width:520px){.scale-select-grid{grid-template-columns:minmax(0,1fr);max-width:100%;gap:.85rem}#scale-root.compact-scale-select,#scale-type.compact-scale-select{width:100%}}
 </style>
 
 <style is:global>
-  .chord-card { aspect-ratio:auto!important; min-height:9rem; padding:10px!important; gap:.3rem; }
-  .chord-degree,.chord-quality,.chord-formula { font-size:10px!important; }
-  .chord-spanish { font-size:12px!important; }
-  .chord-american { font-size:16px!important; }
   .fretboard-panel.is-circle-display .fret-note.has-interval .fret-note-name { display:none!important; }
   .fretboard-panel.is-circle-display .fret-note.has-interval .fret-note-interval { position:absolute; z-index:2; top:50%; left:50%; right:auto; bottom:auto; display:grid!important; box-sizing:border-box; width:2.35rem!important; min-width:2.35rem; max-width:2.35rem; height:2.35rem!important; min-height:2.35rem; max-height:2.35rem; flex:none; aspect-ratio:1/1; padding:0; place-items:center; transform:translate(-50%,-50%); border:1px solid rgb(114 255 155 / .3); border-radius:50%!important; background:rgb(114 255 155 / .08); color:#07100b; font-size:clamp(.48rem,1.4vw,.62rem); font-weight:900; line-height:1; white-space:nowrap; opacity:1; }
   .fretboard-panel.is-circle-display .fret-note.has-interval.is-scale .fret-note-interval { border-color:var(--degree-color); background:var(--degree-color); color:#07100b; }
@@ -282,6 +283,7 @@ const tuningButtons = [
     const boardPanel = document.querySelector('.fretboard-panel');
     const stringRows = [...document.querySelectorAll('.guitar-string')];
     const fretNotes = [...document.querySelectorAll('.fret-note')];
+    const fretNumbers = [...fretboard.querySelectorAll('.fret-number')];
     const tuningCaption = document.querySelector('#tuning-caption');
     const playedNote = document.querySelector('#played-note');
     const noteFilters = [...document.querySelectorAll('.note-filter')];
@@ -459,34 +461,182 @@ const tuningButtons = [
       document.querySelector('#chord-selection-hint').textContent = chord.american + ' · ' + chord.spanish + ' · Fórmula: ' + chord.formula + (chordVoicingOnly ? ' · tres formas completas con tónica en 6ª, 5ª y 4ª · pasa o pulsa una tónica para aislar su mapa' : ' · notas resaltadas en todo el diapasón');
     paintBoard();
     };
+    let renderedHarmony = '';
     const renderScaleChords = () => {
       const title = document.querySelector('#chord-scale-title');
       const list = document.querySelector('#chord-scale-list');
+      const harmony = [activeScaleRoot, activeScaleType, useFlats, document.querySelector('#chord-mode').value].join('|');
+      const changed = renderedHarmony !== harmony;
+      renderedHarmony = harmony;
       if (activeScaleRoot === null) {
+        if (!changed) return;
         title.textContent = 'Aplica una escala';
-        list.innerHTML = '<p class="col-span-3 py-3 text-center text-[9px] text-[var(--text-muted)]">Elige y aplica una escala para generar sus acordes.</p>';
+        list.innerHTML = '<p class="col-span-full py-3 text-center text-[9px] text-[var(--text-muted)]">Elige y aplica una escala para generar sus acordes.</p>';
         document.querySelector('#chord-selection-hint').textContent = 'El diapasón mostrará las notas del acorde elegido.';
         return;
       }
-      title.textContent = 'Acordes de ' + currentNames()[activeScaleRoot] + ' · ' + scaleLabels[activeScaleType];
+      if (changed) {
+        title.textContent = 'Acordes de ' + currentNames()[activeScaleRoot] + ' · ' + scaleLabels[activeScaleType];
+        list.scrollLeft = 0;
+      }
       const scaleNotes = scaleSteps[activeScaleType] || scaleSteps.major;
       if (scaleNotes.length !== 7) {
-        list.innerHTML = '<p class="col-span-3 py-3 text-center text-[9px] leading-5 text-[var(--text-muted)]">La armonización diatónica requiere una escala de siete notas. Elige Mayor o una escala menor.</p>';
+        if (!changed) return;
+        list.innerHTML = '<p class="col-span-full py-3 text-center text-[9px] leading-5 text-[var(--text-muted)]">La armonización diatónica requiere una escala de siete notas. Elige Mayor o una escala menor.</p>';
         document.querySelector('#chord-selection-hint').textContent = 'Las escalas pentatónicas y blues no forman una armonía diatónica de tríadas estándar.';
         return;
       }
       const chords = getScaleChords();
-      list.innerHTML = chords.map((chord) => '<button type="button" class="chord-card tone-' + chord.degree + (chord.index === selectedChordIndex ? ' is-active' : '') + '" data-chord-index="' + chord.index + '" aria-pressed="' + (chord.index === selectedChordIndex) + '"><span class="chord-degree">' + chord.roman + '</span><strong class="chord-american">' + chord.american + '</strong><span class="chord-spanish">' + chord.spanish + '</span><small class="chord-quality">' + chord.quality + '</small><small class="chord-formula">' + chord.formula + '</small></button>').join('');
-      const selectedChord = selectedChordIndex === null ? null : getScaleChords()[selectedChordIndex];
+      if (changed) {
+        list.innerHTML = chords.map(chord => `<button type="button" class="chord-card tone-${chord.degree}" data-chord-index="${chord.index}" aria-pressed="false">
+          <span class="chord-degree">${chord.roman}</span><strong class="chord-american">${chord.american}</strong>
+          <span class="chord-spanish">${chord.spanish}</span><small class="chord-quality">${chord.quality}</small>
+          <small class="chord-formula">${chord.formula}</small>
+        </button>`).join('');
+      }
+      list.querySelectorAll('[data-chord-index]').forEach(button => {
+        const selected = Number(button.dataset.chordIndex) === selectedChordIndex;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
+      const selectedChord = selectedChordIndex === null ? null : chords[selectedChordIndex];
       document.querySelector('#chord-selection-hint').textContent = selectedChord ? selectedChord.american + ' · Fórmula: ' + selectedChord.formula + (chordVoicingOnly ? ' · formas completas con tónica en 6ª, 5ª y 4ª · pasa o pulsa una tónica para aislar su mapa' : ' · resaltado en todo el diapasón') : 'El diapasón mostrará las notas del acorde elegido.';
-      list.querySelectorAll('[data-chord-index]').forEach((button) => button.addEventListener('click', () => selectScaleChord(Number(button.dataset.chordIndex))));
     };
-    const initGreekReference=()=>{const MODES=[{n:'Jónico',s:[0,2,4,5,7,9,11],c:'Es la escala mayor. Sonido estable y brillante; la tónica resuelve sin tensión.'},{n:'Dórico',s:[0,2,3,5,7,9,10],c:'Menor con sexta mayor. Suena jazzero y algo luminoso; típico del funk y el rock modal.'},{n:'Frigio',s:[0,1,3,5,7,8,10],c:'Menor con segunda menor. Aire español y oscuro; la 2ª♭ marca su carácter.'},{n:'Lidio',s:[0,2,4,6,7,9,11],c:'Mayor con cuarta aumentada. Sonido flotante y soñador, muy usado en cine.'},{n:'Mixolidio',s:[0,2,4,5,7,9,10],c:'Mayor con séptima menor. Bluesero y rockero; es el modo del acorde dominante.'},{n:'Eolio',s:[0,2,3,5,7,8,10],c:'Es la escala menor natural. Sonido triste y estable.'},{n:'Locrio',s:[0,1,3,5,6,8,10],c:'Menor con 2ª♭ y 5ª disminuida. El más inestable; la tónica casi no se sostiene.'}];const ROM=['I','II','III','IV','V','VI','VII'],LET=['C','D','E','F','G','A','B'],LPC=[0,2,4,5,7,9,11],ROOTS=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'],STR=[['e',4],['B',11],['G',7],['D',2],['A',9],['E',4]],MARK={3:1,5:1,7:1,9:1,12:2,15:1},COL=['#ff6b6b','#ffa94d','#ffe066','#8ce99a','#66d9e8','#91a7ff','#da77f2'];let mode=0,root='C',degrees=false;const acc=d=>({'-2':'𝄫','-1':'♭','0':'','1':'♯','2':'𝄪'})[d]||'';const parse=r=>{let li=LET.indexOf(r[0]),a=r[1]==='♯'?1:r[1]==='♭'?-1:0;return{li,pc:(LPC[li]+a+12)%12}};const makeScale=()=>{let{li,pc}=parse(root);return MODES[mode].s.map((st,d)=>{let l=(li+d)%7,p=(pc+st)%12,diff=((p-LPC[l]+18)%12)-6,di=st-[0,2,4,5,7,9,11][d],q=[0,3,4].includes(d)?(di===0?'J':di<0?'dis':'aum'):(di===0?'M':di<0?'m':'aum');return{pc,name:LET[l]+acc(diff),deg:d,lab:(d+1)+'ª '+q}})};const draw=()=>{let sc=makeScale(),rootPc=parse(root).pc;document.querySelector('#gref-title').textContent=`Modo ${ROM[mode]} · ${MODES[mode].n} de ${root}`;document.querySelector('#gref-parent').textContent='Notas: '+sc.map(n=>n.name).join(' · ');document.querySelector('#gref-degs').innerHTML=sc.map(n=>`<div class="gref-deg" style="--c:${COL[n.deg]}"><b>${n.name}</b><span>${n.lab}</span></div>`).join('');document.querySelector('#gref-char').textContent=MODES[mode].c;let out='';STR.forEach((s,si)=>{for(let f=0;f<=15;f++){let pitchClass=(Number(s[1])+f)%12,degree=MODES[mode].s.findIndex(step=>(rootPc+step)%12===pitchClass),n=degree<0?null:sc[degree],lbl=n?(degrees?degree+1:n.name):'',t=[1,1.5,2,2.5,3,3.5][si];out+=`<div class="gref-cell ${f===0?'f0':''}" style="--t:${t}px">${f===0?`<span class="gref-sl">${s[0]}</span>`:''}${n?`<span class="gref-note ${n.deg===0?'root':''} ${f===0?'open':''}" style="--c:${COL[n.deg]}" title="${n.name} · ${n.lab}">${lbl}</span>`:''}</div>`}});out+=Array.from({length:16},(_,f)=>`<div class="gref-num">${f||''}</div>`).join('');out+=Array.from({length:16},(_,f)=>`<div class="gref-mk">${'<i></i>'.repeat(MARK[f]||0)}</div>`).join('');document.querySelector('#gref-board').innerHTML=out};const modesEl=document.querySelector('#gref-modes');MODES.forEach((m,i)=>{let b=document.createElement('button');b.textContent=ROM[i]+' '+m.n;b.setAttribute('aria-pressed',String(i===mode));b.onclick=()=>{mode=i;[...modesEl.children].forEach((x,j)=>x.setAttribute('aria-pressed',String(j===i)));draw()};modesEl.appendChild(b)});let rootEl=document.querySelector('#gref-root');ROOTS.forEach(r=>rootEl.add(new Option(r,r)));rootEl.onchange=e=>{root=e.target.value;draw()};let bn=document.querySelector('#gref-notes'),bd=document.querySelector('#gref-degrees');bn.onclick=()=>{degrees=false;bn.setAttribute('aria-pressed','true');bd.setAttribute('aria-pressed','false');draw()};bd.onclick=()=>{degrees=true;bd.setAttribute('aria-pressed','true');bn.setAttribute('aria-pressed','false');draw()};draw()};
+    document.querySelector('#chord-scale-list').addEventListener('click', event => {
+      const button = event.target.closest('[data-chord-index]');
+      if (button) selectScaleChord(Number(button.dataset.chordIndex));
+    });
+    const createScaleControls = (prefix, change) => {
+      const keys = document.querySelector('#' + prefix + '-root');
+      const positions = document.querySelector('#' + prefix + '-position');
+      const controls = { root:'C', position:0 };
+      let note = 'C';
+      let accidental = '';
+      const setPressed = (group, key, value) => {
+        group.querySelectorAll('[data-' + key + ']').forEach(button => {
+          const selected = button.dataset[key] === value;
+          button.setAttribute('aria-pressed', String(selected));
+          if (key === 'note') button.textContent = button.dataset.note + (selected ? accidental : '');
+        });
+      };
+      keys.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if (button.dataset.note) note = button.dataset.note;
+        else accidental = accidental === button.dataset.accidental ? '' : button.dataset.accidental;
+        controls.root = note + accidental;
+        setPressed(keys, 'note', note);
+        setPressed(keys, 'accidental', accidental);
+        change();
+      });
+      positions.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        controls.position = Number(button.dataset.position);
+        setPressed(positions, 'position', button.dataset.position);
+        change();
+      });
+      return controls;
+    };
+    const naturalNotes = ['C','D','E','F','G','A','B'];
+    const naturalPitches = [0,2,4,5,7,9,11];
+    const parse = root => {
+      const li = naturalNotes.indexOf(root[0]);
+      const step = root[1] === '♯' ? 1 : root[1] === '♭' ? -1 : 0;
+      return { li, pc:(naturalPitches[li] + step + 12) % 12 };
+    };
+    // Strings are stored from high E to low E. Walk the scale in the opposite direction.
+    const scalePattern = (root, steps, tuning, position) => {
+      if (!position) return null;
+      const low = tuning[5];
+      const tonic = low + (root - low % 12 + 12) % 12;
+      let degree = position - 1;
+      const pitchAt = index => tonic + steps[index % steps.length] + 12 * Math.floor(index / steps.length);
+      const rows = [];
+      for (let string = 5; string >= 0; string--) {
+        const count = string === 1 ? 2 : 3;
+        const frets = Array.from({ length:count }, () => pitchAt(degree++) - tuning[string]);
+        // Keep a whole group on the instrument in high registers and sparse scales.
+        const shift = frets[0] < 0 ? 12 : -12 * Math.max(0, Math.ceil((frets[count - 1] - 24) / 12));
+        rows[string] = frets.map(fret => fret + shift);
+      }
+      const frets = rows.flat();
+      return { rows, start:Math.min(...frets), end:Math.max(...frets) };
+    };
+    const positionLabel = (number, pattern) => pattern ? ' · Posición ' + number + ' · trastes ' + pattern.start + '–' + pattern.end : '';
+    const centerPosition = (scroll, first, last) => {
+      const a = first.getBoundingClientRect();
+      const b = last.getBoundingClientRect();
+      const center = (a.left + b.right) / 2;
+      const left = scroll.scrollLeft + center - scroll.getBoundingClientRect().left - scroll.clientWidth / 2;
+      scroll.scrollTo({ left, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    };
+    const initGreekReference = () => {
+      const MODES = [{n:'Jónico',s:[0,2,4,5,7,9,11],c:'Es la escala mayor. Sonido estable y brillante; la tónica resuelve sin tensión.'},{n:'Dórico',s:[0,2,3,5,7,9,10],c:'Menor con sexta mayor. Suena jazzero y algo luminoso; típico del funk y el rock modal.'},{n:'Frigio',s:[0,1,3,5,7,8,10],c:'Menor con segunda menor. Aire español y oscuro; la 2ª♭ marca su carácter.'},{n:'Lidio',s:[0,2,4,6,7,9,11],c:'Mayor con cuarta aumentada. Sonido flotante y soñador, muy usado en cine.'},{n:'Mixolidio',s:[0,2,4,5,7,9,10],c:'Mayor con séptima menor. Bluesero y rockero; es el modo del acorde dominante.'},{n:'Eolio',s:[0,2,3,5,7,8,10],c:'Es la escala menor natural. Sonido triste y estable.'},{n:'Locrio',s:[0,1,3,5,6,8,10],c:'Menor con 2ª♭ y 5ª disminuida. El más inestable; la tónica casi no se sostiene.'}];const ROM=['I','II','III','IV','V','VI','VII'],LET=naturalNotes,LPC=naturalPitches,STR=['e','B','G','D','A','E'],MARK={3:1,5:1,7:1,9:1,12:2,15:1,17:1,19:1,21:1,24:2},COL=['#ff6b6b','#ffa94d','#ffe066','#8ce99a','#66d9e8','#91a7ff','#da77f2'];let mode=0,root='C',degrees=false;const acc=d=>({'-2':'𝄫','-1':'♭','0':'','1':'♯','2':'𝄪'})[d]||'';const makeScale=()=>{let{li,pc}=parse(root);return MODES[mode].s.map((st,d)=>{let l=(li+d)%7,p=(pc+st)%12,diff=((p-LPC[l]+18)%12)-6,di=st-[0,2,4,5,7,9,11][d],q=[0,3,4].includes(d)?(di===0?'J':di<0?'dis':'aum'):(di===0?'M':di<0?'m':'aum');return{pc:p,name:LET[l]+acc(diff),deg:d,lab:(d+1)+'ª '+q}})};const draw = () => {
+        const sc = makeScale();
+        const rootPc = parse(root).pc;
+        const pattern = scalePattern(rootPc, MODES[mode].s, openNotes.standard.midi, modeControls.position);
+        const columns = Math.max(21, (pattern?.end ?? 0) + 1);
+        const solfege = ['Do','Re','Mi','Fa','Sol','La','Si'][LET.indexOf(root[0])] + root.slice(1);
+        const heading = document.querySelector('#gref-title');
+        const modeName = document.createElement('span');
+        modeName.textContent = 'Modo ' + ROM[mode] + ' · ' + MODES[mode].n;
+        heading.replaceChildren(modeName, ' – ' + solfege + ' (' + root + ')' + positionLabel(modeControls.position, pattern));
+        document.querySelector('#gref-parent').textContent = 'Notas: ' + sc.map(n => n.name).join(' · ');
+        document.querySelector('#gref-degs').innerHTML = sc.map(n => `<div class="gref-deg" style="--c:${COL[n.deg]}"><b>${n.name}</b><span>${n.lab}</span></div>`).join('');
+        document.querySelector('#gref-char').textContent = MODES[mode].c;
+        let out = '';
+        STR.forEach((label, string) => {
+          const pitch = openNotes.standard.midi[string];
+          for (let fret = 0; fret < columns; fret++) {
+            const note = (!pattern || pattern.rows[string].includes(fret)) && sc.find(n => n.pc === (pitch + fret) % 12);
+            const thickness = [1,1.5,2,2.5,3,3.5][string];
+            out += `<div class="gref-cell ${fret === 0 ? 'f0' : ''}" style="--t:${thickness}px">`;
+            if (!fret) out += `<span class="gref-sl">${label}</span>`;
+            if (note) out += `<span class="gref-note ${note.deg === 0 ? 'root' : ''} ${fret === 0 ? 'open' : ''}" style="--c:${COL[note.deg]}" title="${note.name} · ${note.lab}">${degrees ? note.deg + 1 : note.name}</span>`;
+            out += '</div>';
+          }
+        });
+        const board = document.querySelector('#gref-board');
+        board.style.setProperty('--columns', columns);
+        board.innerHTML = out + Array.from({length:columns}, (_,f) => `<div class="gref-num">${f || ''}</div>`).join('')
+          + Array.from({length:columns}, (_,f) => `<div class="gref-mk">${'<i></i>'.repeat(MARK[f] || 0)}</div>`).join('');
+        const scroll = board.closest('.gref-scroll');
+        if (pattern) centerPosition(scroll, board.children[pattern.start], board.children[pattern.end]);
+        else scroll.scrollLeft = 0;
+      };
+      const modesEl = document.querySelector('#gref-modes');
+      MODES.forEach((m, i) => {
+        const button = document.createElement('button');
+        button.textContent = ROM[i] + ' ' + m.n;
+        button.setAttribute('aria-pressed', String(i === mode));
+        button.onclick = () => {
+          mode = i;
+          [...modesEl.children].forEach((item,j) => item.setAttribute('aria-pressed', String(j === i)));
+          draw();
+        };
+        modesEl.appendChild(button);
+      });
+      const modeControls = createScaleControls('gref', () => {
+        root = modeControls.root;
+        draw();
+      });
+      const bn = document.querySelector('#gref-notes'), bd = document.querySelector('#gref-degrees');
+      bn.onclick = () => { degrees = false; bn.setAttribute('aria-pressed','true'); bd.setAttribute('aria-pressed','false'); draw(); };
+      bd.onclick = () => { degrees = true; bd.setAttribute('aria-pressed','true'); bn.setAttribute('aria-pressed','false'); draw(); };
+      draw();
+    };
     const paintBoard = () => {
+      const pattern = highlightMode === 'scale' && scalePattern(activeScaleRoot, scaleSteps[activeScaleType],
+        stringRows.map(row => Number(row.dataset.openMidi)), scaleControls.position);
+      const columns = Math.max(21, (pattern?.end ?? 0) + 1);
+      fretboard.style.setProperty('--columns', columns);
+      fretNumbers.forEach((number, fret) => number.classList.toggle('beyond-board', fret >= columns));
       const activeChord = highlightMode === 'chord' && selectedChordIndex !== null ? getScaleChords()[selectedChordIndex] : null;
       const chordAnchor = hoveredChordAnchor || selectedChordAnchor;
       const chordVoicingPositions = chordVoicingOnly && activeChord ? findChordVoicingPositions(activeChord, chordAnchor) : null;
-      const names = currentNames();
+      const names = [...currentNames()];
+      if (activeScaleRoot !== null && scaleControls.root.length > 1) names[activeScaleRoot] = scaleControls.root;
       boardPanel.classList.toggle('is-all-notes', highlightMode === 'all');
       stringRows.forEach((row, stringIndex) => {
         row.style.setProperty('--all-note-color', allNotesPalette[stringIndex % allNotesPalette.length]);
@@ -502,7 +652,13 @@ const tuningButtons = [
         button.dataset.midi = String(midi);
         button.dataset.pitch = String(pitch);
         button.querySelector('.fret-note-name').textContent = name;
-        const belongsToScale = scalePitchClasses.has(pitch);
+        const outside = !!pattern && !pattern.rows[row.dataset.stringIndex].includes(fret);
+        button.classList.toggle('beyond-board', fret >= columns);
+        button.tabIndex = outside ? -1 : 0;
+        if (outside) button.setAttribute('aria-hidden', 'true');
+        else button.removeAttribute('aria-hidden');
+        button.classList.toggle('outside-position', outside);
+        const belongsToScale = !outside && scalePitchClasses.has(pitch);
         const selectedForFilter = highlightMode === 'notes' && selectedPitchClasses.has(pitch);
         const voicingMatch = !chordVoicingOnly || !chordVoicingPositions || chordVoicingPositions.has(row.dataset.stringIndex + ':' + fret);
         const selectedForChord = highlightMode === 'chord' && selectedChordPitchClasses.has(pitch) && voicingMatch;
@@ -510,7 +666,7 @@ const tuningButtons = [
         const intervalRoman = intervalSemitones === null ? "" : (useFlats ? intervalRomanFlats : intervalRomanSharps)[intervalSemitones];
         const intervalQuality = intervalSemitones === null ? "" : (useFlats ? flatIntervalNames : sharpIntervalNames)[intervalSemitones];
         const intervalLabel = intervalSemitones === null ? "" : intervalRoman + " · " + intervalQuality;
-        const showIntervalBadge = document.querySelector("#show-note-intervals").checked && intervalSemitones !== null && (highlightMode === "scale" || (highlightMode === "chord" && selectedForChord) || selectedForFilter);
+        const showIntervalBadge = !outside && document.querySelector("#show-note-intervals").checked && intervalSemitones !== null && (highlightMode === "scale" || (highlightMode === "chord" && selectedForChord) || selectedForFilter);
         const intervalElement = button.querySelector(".fret-note-interval");
         intervalElement.textContent = showIntervalBadge ? "(" + intervalRoman + ")" : "";
         intervalElement.title = showIntervalBadge ? intervalLabel : "";
@@ -525,7 +681,7 @@ const tuningButtons = [
         button.classList.toggle('is-chord-root', selectedForChord && pitch === selectedChordRoot);
         for (let scaleDegree = 1; scaleDegree <= 7; scaleDegree++) button.classList.toggle('degree-' + scaleDegree, (showDegree || showChromatic) && degree === scaleDegree);
         button.classList.toggle('is-filter-note', selectedForFilter);
-        button.classList.toggle('dim-note', highlightMode === 'none' || (highlightMode === 'scale' && !belongsToScale && !showOtherNotes) || (highlightMode === 'chord' && !selectedForChord));
+        button.classList.toggle('dim-note', highlightMode === 'none' || (highlightMode === 'scale' && !belongsToScale && (!showOtherNotes || outside)) || (highlightMode === 'chord' && !selectedForChord));
       });
       const steps=activeScaleRoot===null?[]:(scaleSteps[activeScaleType]||scaleSteps.major);
       const colors=['#72ff9b','#d4ff72','#ffb36b','#d8a6ff','#ff8fa3','#fff07a','#7ee7ff'];
@@ -540,14 +696,13 @@ const tuningButtons = [
         button.querySelector('.note-filter-name').textContent=names[pitch];
         const quality=octave?'8ª J':activeScaleRoot===null?'—':flatIntervalNames[step];
         const label=octave?'VIII':belongs?roman[degree-1]:'';
-        button.querySelector('.note-filter-interval').textContent=label?label+' · '+quality:quality;
+        button.querySelector('.note-filter-interval').textContent=label?label+'·'+quality:quality;
         button.classList.toggle('is-scale-button',belongs);
         if(belongs)button.style.setProperty('--filter-degree-color',colors[degree-1]);else button.style.removeProperty('--filter-degree-color');
         const selected=highlightMode==='notes'&&selectedPitchClasses.has(pitch);
         button.classList.toggle('is-active',selected);button.setAttribute('aria-pressed',String(selected));
         button.setAttribute('aria-label',names[pitch]+', '+(label?label+', ':'')+quality);
       });
-      document.querySelector('#scale-root').querySelectorAll('option').forEach((option) => { option.textContent = names[Number(option.value)]; });
       const scaleLabel = document.querySelector('#active-scale-label');
       scaleLabel.textContent = activeScaleRoot !== null ? 'Escala activa: ' + names[activeScaleRoot] + ' ' + scaleLabels[activeScaleType] : 'Escala activa: ninguna';
       const relativeMinorLabel = document.querySelector('#relative-minor-label');
@@ -565,11 +720,17 @@ const tuningButtons = [
         zenTitle.textContent = 'Elige una escala para comenzar';
         zenNotes.innerHTML = '<span class="zen-empty">Aplica una escala para ver sus notas e intervalos.</span>';
       } else {
-        zenTitle.textContent = names[activeScaleRoot] + ' · ' + scaleLabels[activeScaleType];
+        zenTitle.textContent = names[activeScaleRoot] + ' · ' + scaleLabels[activeScaleType] + positionLabel(scaleControls.position, pattern);
         const steps = scaleSteps[activeScaleType] || scaleSteps.major;
         const intervals = useFlats ? flatIntervalNames : sharpIntervalNames;
         zenNotes.innerHTML = steps.map((step) => '<span class="zen-scale-note"><strong>' + names[(activeScaleRoot + step) % 12] + '</strong><small>' + intervals[step] + '</small></span>').join('');
       }
+      document.querySelector('#scale-position-info').textContent = pattern
+        ? '6.ª cuerda · ' + names[(Number(stringRows[5].dataset.openMidi) + pattern.rows[5][0]) % 12] + ' · traste ' + pattern.rows[5][0]
+        : '';
+      const scroll = boardPanel.querySelector('.fretboard-scroll');
+      if (pattern) centerPosition(scroll, fretNumbers[pattern.start], fretNumbers[pattern.end]);
+      else if (highlightMode === 'scale') scroll.scrollLeft = 0;
       const legend = document.querySelector('#scale-degree-legend');
       if (activeScaleRoot !== null) {
         const activeDegrees = [...new Set([...pitchDegrees.values()])].sort((a,b)=>a-b);
@@ -600,11 +761,16 @@ const tuningButtons = [
       button.setAttribute('aria-pressed', String(left));
       button.textContent = left ? 'Mano izquierda' : 'Mano derecha';
       fretboard.classList.toggle('is-left-handed', left);
+      if (highlightMode === 'scale' && scaleControls.position) paintBoard();
     });
-    document.querySelector('#accidental-toggle').addEventListener('click', (event) => {
-      useFlats = !useFlats;
-      event.currentTarget.setAttribute('aria-pressed', String(useFlats));
-      event.currentTarget.textContent = useFlats ? '♭ Bemoles' : '♯ Sostenidos';
+    const notation = document.querySelector('#accidental-toggle');
+    const setNotation = flats => {
+      useFlats = flats;
+      notation.setAttribute('aria-pressed', String(useFlats));
+      notation.textContent = useFlats ? '♭ Bemoles' : '♯ Sostenidos';
+    };
+    notation.addEventListener('click', () => {
+      setNotation(!useFlats);
     paintBoard();
     });
 
@@ -630,7 +796,8 @@ const tuningButtons = [
       else paintBoard();
     });
     const applyScale = () => {
-      const root = Number(document.querySelector('#scale-root').value);
+      document.querySelector('#note-filters').scrollLeft = 0;
+      const root = parse(scaleControls.root).pc;
       const scaleType = document.querySelector('#scale-type').value;
       const steps = scaleSteps[scaleType] || scaleSteps.major;
       const degrees = scaleDegrees[scaleType] || scaleDegrees.major;
@@ -648,8 +815,12 @@ const tuningButtons = [
       highlightMode = 'scale';
     paintBoard();
     };
+    const scaleControls = createScaleControls('scale', () => {
+      const accidental = scaleControls.root[1];
+      if (accidental) setNotation(accidental === '♭');
+      applyScale();
+    });
     document.querySelector('#show-scale').addEventListener('click',applyScale);
-    document.querySelector('#scale-root').addEventListener('change',applyScale);
     document.querySelector('#scale-type').addEventListener('change',applyScale);
 
     const noteSizeSelect = document.querySelector('#fret-note-size');
@@ -760,8 +931,8 @@ const tuningButtons = [
   .guitar-highlight-card,.guitar-settings-card,.guitar-tuning-card { min-width:0; }
   .guitar-settings-card {
     --text-primary:#f3f4f6; --text-muted:#d0d3d9;
-    background:rgb(66 70 78 / .58); border-color:rgb(188 192 201 / .38);
-    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:0 6px 22px rgb(0 0 0 / .12);
+    background:var(--card-grain) #32363e; border-color:rgb(188 192 201 / .38);
+    box-shadow:0 6px 22px rgb(0 0 0 / .12);
   }
   .guitar-settings-card .guitar-section-title { color:var(--text-primary); background:none; -webkit-text-fill-color:currentColor; filter:none; text-shadow:none; letter-spacing:.05em; overflow-wrap:normal; }
   .guitar-settings-card .guitar-select { width:100%; min-width:0; }
@@ -772,19 +943,14 @@ const tuningButtons = [
   .guitar-settings-card .guitar-interval-toggle input { flex-shrink:0; }
   .guitar-settings-card .guitar-interval-toggle > span:last-child { grid-column:1/-1; }
   .guitar-settings-card .guitar-section-copy { font-size:.85rem; line-height:1.65; }
-  .guitar-highlight-card .scale-select-grid { width:100%; max-width:26rem; grid-template-columns:minmax(5rem,.65fr) minmax(0,1.35fr); gap:1rem; }
-  #scale-root.compact-scale-select,#scale-type.compact-scale-select { min-width:0; width:100%; min-height:44px; font-size:.85rem; line-height:1.4; }
-  .guitar-highlight-card .scale-select-grid label { min-width:0; }
   .guitar-tuning-card { display:flex; flex-direction:column; }
   .guitar-tuning-card > div:last-child { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .guitar-tuning-card .tuning-option { min-width:0; min-height:48px; padding:.7rem .55rem; overflow-wrap:anywhere; }
   .guitar-tuning-card button,.guitar-highlight-card button { min-height:44px; }
-  @media(max-width:520px){.guitar-highlight-card .scale-select-grid{grid-template-columns:minmax(0,1fr);gap:.85rem}}
   @media(min-width:1024px){
     .guitar-layout-grid { grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-areas:'highlight highlight settings tuning' 'board board board board' 'chords chords chords chords' 'read read read read' 'tools tools tools tools'; }
     .guitar-settings-card,.guitar-tuning-card { padding:1rem; }
     .guitar-settings-card .guitar-section-title,.guitar-tuning-card .guitar-section-title { font-size:1.15rem; letter-spacing:.04em; }
-    #note-filters { grid-template-columns:repeat(6,minmax(0,1fr)); }
   }
 </style>
 <style is:global>
@@ -805,11 +971,11 @@ const tuningButtons = [
     const navbar=document.querySelector('body > header.site-chrome');if(!navbar)return;
     const landscape=matchMedia('(orientation:landscape) and (max-width:1023px), (orientation:landscape) and (max-width:1366px) and (pointer:coarse)');
     let lastY=scrollY,frame=0;
-    const show=()=>{navbar.classList.remove('guitar-navbar-hidden');navbar.inert=false;document.documentElement.classList.remove('guitar-navbar-collapsed');};
+    const show=()=>{navbar.classList.remove('guitar-navbar-hidden');navbar.inert=false;};
     const update=()=>{frame=0;const y=Math.max(0,scrollY),delta=y-lastY;
-      if(!landscape.matches||y<96||document.fullscreenElement||document.querySelector('.is-app-fullscreen')||document.querySelector('#mobile-menu-toggle[aria-expanded="true"]')){show();lastY=y;return;}
+      if(!landscape.matches||y<96||document.fullscreenElement||document.querySelector('.is-app-fullscreen')||document.querySelector('#menu-toggle[aria-expanded="true"]')){show();lastY=y;return;}
       if(Math.abs(delta)<6)return;
-      const hidden=delta>0;navbar.classList.toggle('guitar-navbar-hidden',hidden);navbar.inert=hidden;document.documentElement.classList.toggle('guitar-navbar-collapsed',hidden);lastY=y;
+      const hidden=delta>0;navbar.classList.toggle('guitar-navbar-hidden',hidden);navbar.inert=hidden;lastY=y;
     };
     addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(update);},{passive:true});
     landscape.addEventListener('change',()=>{show();lastY=scrollY;});addEventListener('resize',()=>{show();lastY=scrollY;});
@@ -819,15 +985,77 @@ const tuningButtons = [
 <style is:global>
   .guitar-navbar-hidden { transform:translateY(-100%); pointer-events:none; }
   body > header.site-chrome { transition:transform .25s ease-in-out; }
-  .guitar-navbar-collapsed #app-sidebar { top:0; }
+  .guitar-section-title.josefin-heading, .greek-reference .gref-wrap > h2 {
+    color:var(--text-primary);
+    font-size:clamp(1.2rem,2.1vw,1.65rem);
+    letter-spacing:.055em;
+    line-height:1.3;
+    text-transform:uppercase;
+    text-wrap:balance;
+  }
+  .greek-reference .gref-wrap > h2, .greek-reference .gref-sub { text-align:center; }
+  #afinacion .guitar-section-title.josefin-heading { font-size:clamp(1.18rem,1.7vw,1.5rem); }
+  .guitar-section-title.josefin-heading span, .greek-reference .gref-wrap > h2 span, #gref-title span { color:var(--accent); }
+  #gref-title { color:var(--text-primary); line-height:1.45; }
+  .guitar-chords-card, .greek-reference, .greek-reference .gref-info {
+    background:var(--card-grain) var(--surface-raised);
+    border-color:var(--border);
+  }
+  .greek-reference .gref-info { background-color:var(--surface); }
+  #note-filters, #chord-scale-list {
+    display:grid;
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(4rem,1fr);
+    gap:.4rem;
+    min-width:0;
+    max-width:100%;
+    overflow-x:auto;
+    overscroll-behavior-x:contain;
+    padding:6px;
+    scroll-padding-inline:6px;
+    scrollbar-width:thin;
+    scrollbar-color:var(--accent) transparent;
+  }
+  #chord-scale-list {
+    grid-auto-columns:minmax(8rem,1fr);
+    gap:.7rem;
+    padding:10px;
+    scroll-padding-inline:10px;
+  }
+  #chord-scale-list > p { grid-column:1/-1; }
+  #chord-scale-list .chord-card {
+    padding:.75rem .35rem;
+    gap:.25rem;
+    min-height:9rem;
+    background:var(--card-grain) #071c11;
+    border-color:color-mix(in srgb,var(--degree-color) 40%,transparent);
+  }
+  #chord-scale-list .chord-card.is-active {
+    background-color:color-mix(in srgb,var(--degree-color) 18%,#08190f);
+    border-color:var(--degree-color);
+    box-shadow:0 0 0 1px var(--degree-color),0 0 10px color-mix(in srgb,var(--degree-color) 38%,transparent);
+  }
+  #chord-scale-list .chord-american { font-size:1.1rem; }
+  #chord-scale-list .chord-spanish { font-size:.9rem; }
+  #chord-scale-list .chord-degree, #chord-scale-list .chord-quality, #chord-scale-list .chord-formula { font-size:.76rem; }
+  #chord-scale-list .chord-quality { text-wrap:balance; }
   #note-filters .note-filter[hidden] { display:none!important; }
-  #note-filters .note-filter { min-width:0; min-height:64px; padding:.65rem .25rem; gap:.35rem; }
+  #note-filters .note-filter { min-width:0; min-height:60px; padding:.5rem .1rem; gap:.25rem; }
   #note-filters .note-filter-name { font-size:1.1rem; font-weight:800; line-height:1.2; }
-  #note-filters .note-filter-interval { font-size:.65rem; font-weight:700; line-height:1.35; text-align:center; }
+  #note-filters .note-filter-interval { font:700 .68rem/1.35 'Anonymous Pro',monospace; letter-spacing:0; text-align:center; white-space:nowrap; }
   #note-filters .note-filter.is-scale-button { color:#07100b; background:var(--filter-degree-color); border:2px solid var(--filter-degree-color); }
   #note-filters .note-filter.is-scale-button .note-filter-name,#note-filters .note-filter.is-scale-button .note-filter-interval { color:#07100b; }
-  #note-filters .note-filter.is-scale-button:hover { color:#07100b; box-shadow:0 0 16px color-mix(in srgb,var(--filter-degree-color) 45%,transparent); }
+  #note-filters .note-filter.is-scale-button:hover { color:#07100b; box-shadow:0 0 6px color-mix(in srgb,var(--filter-degree-color) 30%,transparent); }
   #note-filters .note-filter.is-scale-button.is-active { color:#07100b; background:var(--filter-degree-color); outline:3px solid var(--text-primary); outline-offset:2px; box-shadow:inset 0 0 0 2px #07100b; }
   #note-filters .note-filter:focus-visible { outline:3px solid var(--text-primary); outline-offset:3px; }
+  @media (max-width:640px) {
+    .greek-reference .gref-wrap { padding-inline:1rem; }
+    .greek-reference .gref-info { padding:1rem .75rem; }
+    .greek-reference .gref-degs { gap:.25rem; }
+    .greek-reference .gref-deg b { font-size:.95rem; }
+    .greek-reference .gref-deg span { font-size:.65rem; }
+    #note-filters { grid-auto-columns:minmax(4.25rem,1fr); }
+    #chord-scale-list { grid-auto-columns:minmax(7.4rem,1fr); }
+  }
   @media(prefers-reduced-motion:reduce){body > header.site-chrome{transition:none}}
 </style>

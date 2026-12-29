@@ -1,0 +1,93 @@
+---
+interface Props { prefix: 'scale' | 'gref' }
+const { prefix } = Astro.props;
+const notes = ['C','D','E','F','G','A','B'];
+const names = ['Do','Re','Mi','Fa','Sol','La','Si'];
+---
+<div class="scale-controls">
+  <div id={prefix + '-root'} class="control-group" role="group" aria-label="Tonalidad">
+    <div class="control-heading">
+      <span>Tonalidad</span>
+      <div class="accidentals">
+        <button type="button" data-accidental="♯" aria-label="Sostenido" title="Sostenido" aria-pressed="false">♯</button>
+        <button type="button" data-accidental="♭" aria-label="Bemol" title="Bemol" aria-pressed="false">♭</button>
+      </div>
+    </div>
+    <div class="button-row">
+      {notes.map((note, index) => <button type="button" data-note={note} title={names[index]} aria-pressed={index === 0 ? 'true' : 'false'}>{note}</button>)}
+    </div>
+  </div>
+  <slot />
+  <div id={prefix + '-position'} class="control-group" role="group" aria-label="Posición">
+    <div class="control-heading">
+      <span>Posición</span>
+      <button type="button" data-position="0" aria-label="Todas las posiciones" aria-pressed="true">Todas</button>
+    </div>
+    <div class="button-row">
+      {Array.from({length:7}, (_,i) => <button type="button" data-position={i+1} aria-label={'Posición ' + (i+1)} aria-pressed="false">{i+1}</button>)}
+    </div>
+    {prefix === 'scale' && <small id="scale-position-info" aria-live="polite"></small>}
+  </div>
+</div>
+
+<style>
+  .scale-controls {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));
+    gap:.85rem;
+    width:100%;
+    min-width:0;
+  }
+  .control-group { min-width:0; }
+  .control-heading,.accidentals { display:flex; align-items:center; gap:.35rem; }
+  .control-heading {
+    justify-content:space-between;
+    margin-bottom:.4rem;
+    text-transform:uppercase;
+    font-size:.72rem;
+    font-weight:800;
+    letter-spacing:.08em;
+  }
+  .button-row {
+    display:grid;
+    grid-template-columns:repeat(7,minmax(0,1fr));
+    gap:clamp(3px,1vw,7px);
+  }
+  .scale-controls button {
+    min-width:0;
+    min-height:44px;
+    padding:0;
+    border:1px solid var(--border);
+    border-radius:.6rem;
+    background:var(--surface);
+    color:var(--text-primary);
+    font:700 .92rem 'Space Mono',monospace;
+    cursor:pointer;
+    transition:background .15s,border-color .15s;
+  }
+  .control-heading button { min-width:44px; }
+  .control-heading [data-position] { padding:0 .8rem; font-size:.78rem; }
+  .accidentals button { font-size:1.25rem; }
+  .scale-controls button:hover { border-color:var(--accent); }
+  .scale-controls button[aria-pressed="true"] {
+    color:#07100b;
+    background:#72ff9b;
+    border-color:#72ff9b;
+    box-shadow:0 2px 6px #15241c20;
+  }
+  .scale-controls button[data-position] {
+    background:#14365a;
+    color:#e5f4ff;
+    border-color:#427aa9;
+  }
+  .scale-controls button[data-position]:hover { border-color:#87ccff; }
+  .scale-controls button[data-position][aria-pressed="true"] {
+    background:#77c7ff;
+    color:#051f39;
+    border-color:#b0e1ff;
+    box-shadow:0 2px 6px #0a265636;
+  }
+  .scale-controls button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  small { display:block; margin-top:.4rem; font-size:.74rem; color:var(--text-muted); }
+  small:empty { display:none; }
+</style>

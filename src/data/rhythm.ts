@@ -37,6 +37,6 @@ export function rhythmName(rhythm: Rhythm): string {
 export function readRhythm(value: Partial<Rhythm>): Rhythm {
   const duration = figures.find(figure => figure.value === Number(value.duration))?.value ?? 4;
   const modifier = modifiers.find(item => item === value.modifier);
-  const pattern = value.pattern && Object.hasOwn(patterns, value.pattern) ? value.pattern : undefined;
+  const pattern = value.pattern && Object.prototype.hasOwnProperty.call(patterns, value.pattern) ? value.pattern : undefined;
   return { duration, modifier, pattern };
 }

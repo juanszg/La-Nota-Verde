@@ -1,0 +1,292 @@
+---
+import Icon from '../icons/Icon.astro';
+import { navigationItems } from '../data/navigation';
+
+const artwork: Record<string, string> = {
+  home: '<path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  spark: '<path d="M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 15v6M16 18h6M19 2v4M17 4h4"/>',
+  book: '<path d="M4 19V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14M9 7h7"/>',
+  note: '<path d="M9 18V5l12-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="18" cy="16" rx="3" ry="2.6"/>',
+  guitar: `<g transform="rotate(42 12 12)" stroke-width="1.6">
+    <path d="M10.8 9.6C7.3 8.6 5.5 11.4 7.4 14c1.4 1.9-2.1 2.5-2.1 5.7C5.3 25.5 18.7 25.5 18.7 19.7c0-3.2-3.5-3.8-2.1-5.7 1.9-2.6.1-5.4-3.4-4.4"/>
+    <path d="M10.8 13V4.5h2.4V13M10.8 4.5 10 1.4h4l-.8 3.1M8.8 2.9H10m4 0h1.2M9.8 19.4h4.4"/>
+    <circle cx="12" cy="14.8" r="1.9"/>
+  </g>`,
+  wave: '<path d="M2 12h2c2 0 2-7 4.5-7S11 19 14 19s3-11 5-9 1 2 3 2"/>',
+};
+const page = Astro.url.pathname.replace(/\/$/, '') || '/';
+---
+<dialog id="menu-3d" aria-label="Menú principal">
+  <canvas aria-hidden="true"></canvas>
+  <svg width="0" height="0" class="definitions" aria-hidden="true">
+    <defs>
+      <linearGradient id="menu-green" gradientUnits="userSpaceOnUse" x1="4" y1="2" x2="20" y2="22">
+        <stop offset="0" stop-color="#fff"/>
+        <stop offset=".35" stop-color="#9dffc6"/>
+        <stop offset=".55" stop-color="#17b85f"/>
+        <stop offset="1" stop-color="#6bffab"/>
+      </linearGradient>
+      {navigationItems.map(({icon}) => <g id={'menu-icon-' + icon} set:html={artwork[icon]} />)}
+    </defs>
+  </svg>
+  <button class="close" type="button" aria-label="Cerrar menú" title="Cerrar menú"><Icon name="close" size={28}/></button>
+  <div class="stage">
+    <h2 aria-hidden="true">Inicio</h2>
+    <nav aria-label="Secciones de La Nota Verde">
+      {navigationItems.map(({label,href,icon},i) => (
+        <a class="item" href={href} aria-current={page === href ? 'page' : undefined} style={'--d:' + (-i * .6) + 's'}>
+          <span class="disc"></span>
+          <span class="obj" aria-hidden="true"><span class="spin">
+            {Array.from({length:12},(_,n) => (
+              <svg viewBox="0 0 24 24" stroke={'hsl(147 85% ' + (10+n*1.5) + '%)'} stroke-width="2.5" style={'transform:translateZ(' + ((n-12)*1.8) + 'px)'}>
+                <use href={'#menu-icon-' + icon} />
+              </svg>
+            ))}
+            <svg class="front" viewBox="0 0 24 24" stroke="url(#menu-green)" stroke-width="2.2"><use href={'#menu-icon-' + icon} /></svg>
+          </span></span>
+          <span class="mirror" aria-hidden="true">
+            <svg viewBox="0 0 24 24" stroke="url(#menu-green)" stroke-width="2.2"><use href={'#menu-icon-' + icon} /></svg>
+          </span>
+          <span class="name">{label}</span>
+        </a>
+      ))}
+    </nav>
+  </div>
+</dialog>
+
+<style>
+  :global(html:has(#menu-3d[open])) { overflow:hidden; }
+  #menu-3d {
+    position:fixed; inset:0; width:100%; max-width:none; height:100%; height:100dvh; max-height:none;
+    margin:0; padding:0; border:0; background:#000302; color:#e8fff1;
+    font-family:'Space Mono',monospace; overflow:auto; overscroll-behavior:contain;
+  }
+  #menu-3d::backdrop { background:#000302; }
+  canvas, .definitions { position:fixed; inset:0; pointer-events:none; }
+  canvas { width:100%; height:100%; }
+  .close {
+    position:fixed; right:max(1rem,env(safe-area-inset-right)); top:max(1rem,env(safe-area-inset-top));
+    z-index:3; display:grid; place-items:center; width:46px; height:46px; border-radius:50%;
+    border:1px solid #69ffad80; color:#d6ffe7; background:#082616; cursor:pointer;
+  }
+  .close:hover { background:#136437; }
+  .close:focus-visible, .item:focus-visible { outline:2px solid #baffd7; outline-offset:3px; }
+  .stage {
+    position:relative; min-height:100%; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:4vh; padding:72px 12px 24px;
+  }
+  h2 { font:700 clamp(1.6rem,5vw,3rem)/1.4 'Space Mono',monospace; text-shadow:0 0 24px #1fe074; }
+  h2.in { animation:title .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes title { from { opacity:0; transform:translateY(18px) scale(.8); letter-spacing:.12em; } }
+  nav { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; max-width:1100px; width:100%; }
+  .item {
+    position:relative; width:calc((100% - 60px) / 6); height:270px; color:inherit;
+    text-align:center; perspective:700px; border-radius:1rem; -webkit-tap-highlight-color:transparent;
+  }
+  .item svg { fill:none; stroke-linecap:round; stroke-linejoin:round; }
+  .front { transform:translateZ(1px); }
+  .obj,.spin{position:absolute;transform-style:preserve-3d}
+  .obj{left:50%;top:40px;width:104px;height:104px;margin-left:-52px;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,-22deg));transition:transform .25s ease-out}
+  .spin{inset:0;animation:float 3.6s ease-in-out infinite;animation-delay:var(--d)}
+  .spin svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  @keyframes float{50%{transform:translateY(-9px) rotateY(14deg)}}
+  .active .obj{transform:translate3d(0,-18px,60px) scale(1.22) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+  .active .spin{animation:flip .9s cubic-bezier(.3,1.5,.5,1),float 2s .9s ease-in-out infinite}
+  @keyframes flip{40%{transform:translateY(-24px) rotateY(200deg) scale(1.15)}to{transform:rotateY(360deg)}}
+  .front{filter:drop-shadow(0 0 3px #7dffb4)}
+  .active .front{filter:drop-shadow(0 0 14px #2bff88)}
+  .disc{position:absolute;left:50%;top:92px;width:150px;height:150px;margin:-75px;border-radius:50%;background:radial-gradient(circle at 50% 28%,#e9fff2 0,#54e793 22%,#0b6b37 55%,#022312 72%);box-shadow:0 0 40px #19d36c99,inset 0 -8px 20px #000a;opacity:0;transform:scale(.2);transition:.4s cubic-bezier(.2,1.7,.4,1)}
+  .active .disc{opacity:.75;transform:scale(1)}
+  .mirror{position:absolute;left:50%;top:160px;width:104px;height:80px;margin-left:-52px;overflow:hidden;opacity:.35;-webkit-mask:linear-gradient(#000,transparent 70%);mask:linear-gradient(#000,transparent 70%);transition:.3s}
+  .mirror svg{width:104px;height:104px;transform:scaleY(-1)}
+  .active .mirror{opacity:.6;transform:translateY(12px) scale(1.15)}
+  .name{position:absolute;inset:auto 0 4px;font-size:clamp(.8rem,1.45vw,1rem);opacity:.7;transition:.3s}
+  .active .name{opacity:1;transform:translateY(-4px);color:#6dffae;font-weight:700}
+  .item:focus-visible .name{text-decoration:underline;text-underline-offset:6px}
+  :global(#menu-3d .spark) {
+    position:fixed; width:7px; height:7px; border-radius:50%; background:#aaffce;
+    box-shadow:0 0 10px #2bff88; pointer-events:none; z-index:2;
+  }
+  @media(max-width:800px) {
+    .stage { gap:1rem; }
+    .item { width:30%; height:200px; }
+    .obj { top:22px; scale:.77; }
+    .disc { top:74px; width:118px; height:118px; margin:-59px 0 0 -59px; }
+    .mirror { top:117px; height:55px; scale:.77; }
+  }
+  @media(max-width:520px) {
+    .stage { gap:.75rem; padding:60px 10px 18px; }
+    nav { gap:8px; }
+    .item { width:46%; height:clamp(145px,23dvh,190px); }
+    .obj { top:calc(50% - 71px); scale:.65; }
+    .disc { top:calc(50% - 19px); width:100px; height:100px; margin:-50px 0 0 -50px; }
+    .mirror { top:calc(50% + 18px); scale:.62; height:45px; }
+    .name { font-size:.82rem; }
+  }
+  @media(min-width:560px) and (max-height:520px) and (orientation:landscape) {
+    .stage { gap:.4rem; padding:14px 8px; }
+    h2 { font-size:1.45rem; }
+    nav { gap:4px; }
+    .item { width:calc((100% - 20px) / 6); height:160px; }
+    .obj { top:12px; scale:.62; }
+    .disc { top:64px; width:94px; height:94px; margin:-47px 0 0 -47px; }
+    .mirror { top:98px; height:40px; scale:.6; }
+    .name { font-size:clamp(.62rem,1.8vw,.82rem); }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    .stage *, .stage *::before { animation:none!important; transition:none!important; }
+  }
+</style>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('#menu-3d')!;
+  const toggle = document.querySelector<HTMLButtonElement>('#menu-toggle')!;
+  const close = dialog.querySelector<HTMLButtonElement>('.close')!;
+  const title = dialog.querySelector('h2')!;
+  const links = [...dialog.querySelectorAll<HTMLAnchorElement>('.item')];
+  const arrows: Record<string, number> = { ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1 };
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const canvas = dialog.querySelector('canvas')!;
+  const context = canvas.getContext('2d', { alpha:false });
+  const dots = Array.from({length:60}, () => [Math.random(), Math.random(), .3 + Math.random()]);
+  const layers = [
+    { height:.34, alpha:.12, depth:15, width:26 },
+    { height:.24, alpha:.2, depth:45, width:18 },
+    { height:.15, alpha:.38, depth:90, width:12 },
+  ];
+  let current = -1;
+  let frame = 0;
+  let lastDraw = 0;
+  let width = 0, height = 0;
+  let mx = 0, my = 0, px = 0, py = 0;
+
+  function draw(time: number) {
+    if (!context || !dialog.open) return;
+    if (!motion.matches) frame = requestAnimationFrame(draw);
+    if (!motion.matches && time - lastDraw < 1000 / 30) return;
+    lastDraw = time;
+    const seconds = time / 1000;
+    px += (mx - px) * .1;
+    py += (my - py) * .1;
+    const radius = Math.max(width, height);
+    const gradient = context.createRadialGradient(width/2, height/2, 0, width/2, height/2, radius * .75);
+    gradient.addColorStop(0, '#05190f');
+    gradient.addColorStop(1, '#000100');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, width, height);
+    layers.forEach((layer, index) => {
+      context.fillStyle = `rgba(${20 + index * 20},${170 + index * 35},${90 + index * 20},${layer.alpha})`;
+      const spacing = layer.width + 6;
+      for (let i = -4; i * spacing < width + 90; i++) {
+        const value = Math.abs(Math.sin(i * .45 + seconds * (1.4 + index)) * Math.cos(i * .17 - seconds * .8));
+        const bar = height * layer.height * (.15 + value * .7);
+        const x = i * spacing - px * layer.depth;
+        for (let y = 0; y < bar; y += 9) context.fillRect(x, height - y - py * layer.depth * .4, layer.width, 6);
+      }
+    });
+    context.fillStyle = '#8dffbe';
+    for (const [x, y, z] of dots) {
+      context.globalAlpha = z * .4;
+      context.beginPath();
+      context.arc(x * width - px * z * 120, ((y - seconds * .015 * z) % 1 + 1) % 1 * height - py * z * 80, z, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.globalAlpha = 1;
+  }
+
+  function resize() {
+    if (!dialog.open || !context) return;
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    const ratio = Math.min(devicePixelRatio, 1.25);
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    cancelAnimationFrame(frame);
+    lastDraw = -Infinity;
+    draw(motion.matches ? 0 : performance.now());
+  }
+
+  function select(index: number) {
+    if (current === index) return;
+    links[current]?.classList.remove('active');
+    current = index;
+    const link = links[index];
+    link.classList.add('active');
+    title.textContent = link.querySelector('.name')!.textContent;
+    title.classList.remove('in');
+    if (motion.matches) return;
+    void title.offsetWidth;
+    title.classList.add('in');
+    const bounds = link.querySelector('.obj')!.getBoundingClientRect();
+    for (let i = 0; i < 12; i++) {
+      const spark = document.createElement('i');
+      spark.className = 'spark';
+      spark.style.left = bounds.left + bounds.width / 2 + 'px';
+      spark.style.top = bounds.top + bounds.height / 2 + 'px';
+      dialog.append(spark);
+      const angle = i * Math.PI / 6;
+      const distance = 70 + Math.random() * 60;
+      spark.animate([
+        { transform:'scale(1.4)', opacity:1 },
+        { transform:`translate(${Math.cos(angle) * distance}px,${Math.sin(angle) * distance}px) scale(0)`, opacity:0 },
+      ], { duration:700, easing:'cubic-bezier(.1,.8,.3,1)' }).onfinish = () => spark.remove();
+    }
+  }
+
+  links.forEach((link, index) => {
+    link.addEventListener('focus', () => select(index));
+    link.addEventListener('pointerenter', () => select(index));
+    link.addEventListener('pointermove', event => {
+      if (motion.matches || event.pointerType === 'touch') return;
+      const rect = link.getBoundingClientRect();
+      link.style.setProperty('--ry', ((event.clientX - rect.left) / rect.width - .5) * 70 + 'deg');
+      link.style.setProperty('--rx', (.5 - (event.clientY - rect.top) / rect.height) * 45 + 'deg');
+    });
+    link.addEventListener('pointerleave', () => {
+      link.style.removeProperty('--rx');
+      link.style.removeProperty('--ry');
+    });
+    link.addEventListener('click', event => {
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) closeMenu();
+    });
+  });
+
+  dialog.addEventListener('pointermove', event => {
+    if (motion.matches || event.pointerType === 'touch') return;
+    mx = event.clientX / width - .5;
+    my = event.clientY / height - .5;
+  });
+  dialog.addEventListener('keydown', event => {
+    const step = arrows[event.key];
+    if (!step) return;
+    event.preventDefault();
+    links[(current + step + links.length) % links.length].focus();
+  });
+  toggle.addEventListener('click', () => {
+    if (dialog.open) return;
+    toggle.setAttribute('aria-expanded', 'true');
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    resize();
+    const active = links.find(link => link.href === location.href)
+      ?? links.find(link => link.getAttribute('aria-current') === 'page') ?? links[0];
+    active.focus({ preventScroll:true });
+  });
+  function closeMenu() {
+    if (!dialog.open) return;
+    dialog.close();
+    toggle.setAttribute('aria-expanded', 'false');
+    cancelAnimationFrame(frame);
+    dialog.querySelectorAll('.spark').forEach(spark => spark.remove());
+    links[current]?.classList.remove('active');
+    current = -1;
+    mx = my = px = py = 0;
+    canvas.width = canvas.height = 0;
+  }
+  close.addEventListener('click', closeMenu);
+  dialog.addEventListener('cancel', closeMenu);
+  window.addEventListener('resize', resize);
+  motion.addEventListener('change', resize);
+  window.addEventListener('pagehide', closeMenu);
+</script>

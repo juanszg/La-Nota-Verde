@@ -1,21 +1,23 @@
 import { drawFretboard, drawPiano, octaved, pitches, recognizeChord, tuning } from './chords';
 import { loadSamples, playSample, type Instrument } from './score-instruments';
-import * as alphaTab from '@coderline/alphatab';
+import type * as alphaTab from '@coderline/alphatab';
 
-import { countWrittenChords, storageKey, type Duration } from '../data/score';
-import { barLength, pulse, units, patterns, readRhythm, rhythmName, type Rhythm } from '../data/rhythm';
+import { countWrittenChords, figureLengths, meters, progressionKey, progressionTransfer, rhythmForLength, storageKey, type Duration } from '../data/score';
+import { pulse, units, patterns, readRhythm, rhythmName, type Rhythm } from '../data/rhythm';
 type Position = { string: number; fret: number };
 type Entry = Rhythm & (
   | ({ kind: 'note'; fromWriter?: boolean } & Position)
   | { kind: 'chord'; notes: Position[]; fromWriter?: boolean }
   | { kind: 'rest' }
 );
-type WrittenEntry = Entry & { sourceIndex?: number; tie?: 'start' | 'stop'; remainder?: number };
-type Project = { format: 'la-nota-verde-score'; version: 1; title: string; tempo: number; events: Entry[] };
+type WrittenEntry = Entry & { sourceIndex?: number; tie?: 'start' | 'stop' | 'continue'; remainder?: number };
+type Project = { format: 'la-nota-verde-score'; version: 1; title: string; tempo: number; meter?: string; events: Entry[] };
 
 const noteNames = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
 const stringNames: Record<number, string> = { 1:'1.ª Mi', 2:'2.ª Si', 3:'3.ª Sol', 4:'4.ª Re', 5:'5.ª La', 6:'6.ª Mi' };
 const titleInput = document.querySelector<HTMLInputElement>('#score-title')!;
+const progressionMode = new URLSearchParams(location.search).get('progresion') === '1';
+const projectKey = progressionMode ? progressionKey : storageKey;
 const tempoInput = document.querySelector<HTMLInputElement>('#score-tempo')!;
 const list = document.querySelector<HTMLOListElement>('#note-list')!;
 const notationButton = document.querySelector<HTMLButtonElement>('#sequence-notation')!;
@@ -32,6 +34,7 @@ const fileInput = document.querySelector<HTMLInputElement>('#score-file')!;
 const playButtons = document.querySelectorAll<HTMLButtonElement>('[data-play-score]');
 const stopButton = document.querySelector<HTMLButtonElement>('#stop-score')!;
 const instrument = document.querySelector<HTMLSelectElement>('#score-instrument')!;
+const goToEntry = document.querySelector<HTMLButtonElement>('#go-to-entry');
 const playPosition = document.querySelector<HTMLElement>('#play-position')!;
 const addNoteButton = document.querySelector<HTMLButtonElement>('#add-note')!;
 const addRestButton = document.querySelector<HTMLButtonElement>('#add-rest')!;
@@ -40,7 +43,7 @@ const editHint = document.querySelector<HTMLElement>('#edit-hint')!;
 const barWarning = document.querySelector<HTMLElement>('#bar-warning')!;
 const insertAtEndButton = document.querySelector<HTMLButtonElement>('#insert-at-end')!;
 const entryControls = document.querySelector<HTMLElement>('#note-entry-controls')!;
-const chordLink = document.querySelector<HTMLElement>('#return-to-chord')!;
+const chordLink = document.querySelector<HTMLElement>('#return-to-chord');
 const editBoard = document.querySelector<HTMLElement>('#edit-board')!;
 const editGrid = editBoard.querySelector<HTMLElement>('.writer-board-grid')!;
 const total = document.querySelector<HTMLElement>('#rhythm-total')!;
@@ -139,15 +142,25 @@ type Playback = {
 let startPoint: ScorePoint | null = null;
 let playback: Playback | null = null;
 const fontDirectory = new URL(import.meta.env.BASE_URL + 'font/', window.location.origin).toString();
-const api = new alphaTab.AlphaTabApi(preview, { core: { useWorkers: false, fontDirectory, enableLazyLoading: false, includeNoteBounds: true } });
-api.scoreLoaded.on((score) => {
-  activeScore = score;
-  if (!imported) status.textContent = 'Partitura y tablatura listas. Tus cambios quedan guardados en este navegador.';
-});
-api.postRenderFinished.on(() => {
-  if (playback?.step || startPoint || selectedEntry !== null) highlightEntry();
-});
-api.error.on((error) => { status.textContent = 'No se pudo representar el archivo: ' + error.message; });
+let api: alphaTab.AlphaTabApi | undefined;
+let notation: typeof alphaTab | undefined;
+async function initScore(): Promise<void> {
+  try {
+    notation = await import('@coderline/alphatab');
+    api = new notation.AlphaTabApi(preview, { core: { useWorkers: false, fontDirectory, enableLazyLoading: false, includeNoteBounds: true } });
+    api.scoreLoaded.on((score) => {
+      activeScore = score;
+      if (!imported) status.textContent = 'Partitura y tablatura listas. Tus cambios quedan guardados en este navegador.';
+    });
+    api.postRenderFinished.on(() => {
+      if (playback?.step || startPoint || selectedEntry !== null) highlightEntry();
+    });
+    api.error.on((error) => { status.textContent = 'No se pudo representar el archivo: ' + error.message; });
+    api.tex(texFor(project, writtenBars));
+  } catch {
+    preview.textContent = 'No se pudo cargar la vista de la partitura. Puedes seguir editando y guardar tu proyecto.';
+  }
+}
 
 function pitch(note: Position): number {
   return tuning[6 - note.string] + note.fret;
@@ -167,9 +180,12 @@ function expand(entry: Entry): Entry[] {
   }));
 }
 function addRests(target: WrittenEntry[], remaining: number): void {
+  if (!remaining) return;
   const rests: Rhythm[] = [];
   for (const duration of [1,2,4,8,16,32] as const) {
-    rests.push({ duration }, { duration, modifier:'Tresillo' }, { duration, modifier:'Quintillo' });
+    rests.push({ duration });
+    if (remaining % tick) rests.push({ duration, modifier:'Tresillo' }, { duration, modifier:'Quintillo' });
+    else if (duration === 2 || duration === 4) rests.push({ duration, modifier:'Puntillo' });
   }
   rests.sort((a,b) => units(b) - units(a));
   for (const rhythm of rests) {
@@ -181,31 +197,51 @@ function addRests(target: WrittenEntry[], remaining: number): void {
   // A mixed tuplet can leave less than a triplet of a thirty-second note.
   if (remaining) target.push({kind:'rest', duration:32, remainder:remaining});
 }
-function measures(events: Entry[]): WrittenEntry[][] {
+function signature(data = project) {
+  return meters.find(item => item.label === data.meter) ?? meters[0];
+}
+const tick = pulse / 8;
+function beatLength() {
+  return signature().pulse * tick;
+}
+function capacity(data = project) {
+  return signature(data).length * tick;
+}
+function canSplit(event: Rhythm, space: number) {
+  return !event.pattern && units(event) % tick === 0 && space % tick === 0;
+}
+function measures(events: Entry[], data = project): WrittenEntry[][] {
   const output: WrittenEntry[][] = [];
+  const size = capacity(data);
   let current: WrittenEntry[] = [];
-  let left = barLength;
+  let left = size;
   function finish() {
     addRests(current, left);
     output.push(current);
     current = [];
-    left = barLength;
+    left = size;
   }
   for (const [sourceIndex, event] of events.entries()) {
     const length = units(event);
-    if (length > left && current.length) finish();
-    if (length > barLength) {
-      // A dotted whole note lasts six beats, so it needs a tie across the barline.
-      current.push({...event, sourceIndex, duration:1, modifier:undefined, tie:'start'});
-      left = 0;
-      finish();
-      current.push({...event, sourceIndex, duration:2, modifier:undefined, tie:'stop'});
-      left -= 2 * pulse;
-    } else {
+    if (length > left && current.length && (!data.meter || !canSplit(event, left))) finish();
+    if (length <= left) {
       current.push(...expand(event).map(figure => ({ ...figure, sourceIndex })));
       left -= length;
+    } else {
+      // Keep one editable event even when the notation needs several tied figures.
+      let remaining = length;
+      while (remaining > 0) {
+        const available = Math.min(left, remaining) / tick;
+        const part = figureLengths.find(value => value <= available)!;
+        const first = remaining === length;
+        remaining -= part * tick;
+        left -= part * tick;
+        const tie = event.kind === 'rest' ? undefined : first ? 'start' : remaining ? 'continue' : 'stop';
+        current.push({ ...event, sourceIndex, ...rhythmForLength(part), tie });
+        if (!left) finish();
+      }
     }
-    if (left === 0) finish();
+    if (!left) finish();
   }
   if (current.length || !output.length) finish();
   return output;
@@ -239,23 +275,23 @@ function tuplet(event: WrittenEntry): [number,number] | undefined {
 }
 function texBeat(event: WrittenEntry): string {
   const positions = event.kind === 'chord' ? event.notes : event.kind === 'note' ? [event] : [];
-  const notes = positions.map(note => (event.tie === 'stop' ? '-' : note.fret) + '.' + note.string);
+  const notes = positions.map(note => (event.tie && event.tie !== 'start' ? '-' : note.fret) + '.' + note.string);
   const symbol = notes.length > 1 ? '(' + notes.join(' ') + ')' : notes[0] ?? 'r';
   const effects: string[] = [];
-  const chord = event.tie !== 'stop' ? chordLabel(event) : undefined;
+  const chord = !event.tie || event.tie === 'start' ? chordLabel(event) : undefined;
   if (chord) effects.push('ch "' + chord + '"');
   if (event.modifier === 'Puntillo') effects.push('d');
   const ratio = tuplet(event);
   if (ratio) effects.push('tu ' + ratio.join(' '));
   return symbol + '.' + event.duration + (effects.length ? ' {' + effects.join(' ') + '}' : '');
 }
-function texFor(data: Project, written = measures(data.events)): string {
+function texFor(data: Project, written = measures(data.events, data)): string {
   const bars = written.map(bar => bar.map(texBeat).join(' '));
   const escapedTitle = (data.title || 'Sin título').replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', ' ');
   return [
     '\\title "' + escapedTitle + '"',
     '\\tempo ' + Math.min(220, Math.max(40, data.tempo || 88)),
-    '\\ts 4 4',
+    '\\ts ' + signature(data).label.replace('/', ' '),
     '\\track "Guitarra"',
     '\\staff { score tabs }',
     '\\tuning (E4 B3 G3 D3 A2 E2)',
@@ -263,7 +299,7 @@ function texFor(data: Project, written = measures(data.events)): string {
   ].join('\n');
 }
 function saveLocal(): void {
-  try { localStorage.setItem(storageKey, JSON.stringify(project)); }
+  try { localStorage.setItem(projectKey, JSON.stringify(project)); }
   catch { status.textContent = 'No se pudo guardar automáticamente; usa “Guardar proyecto” para descargar el archivo.'; }
 }
 function describe(event: Entry): string {
@@ -273,14 +309,16 @@ function describe(event: Entry): string {
   return nameOf(event) + ' · ' + positions.join(' · ') + ' · ' + rhythmName(event);
 }
 function eventPositions(events: Entry[]): { measure: number; offset: number }[] {
+  const size = capacity();
   let measure = 1;
   let offset = 0;
   return events.map((event) => {
     const length = units(event);
-    if (length > barLength - offset && offset > 0) { measure += 1; offset = 0; }
+    if (length > size - offset && offset > 0 && (!project.meter || !canSplit(event, size - offset))) { measure += 1; offset = 0; }
     const position = { measure, offset };
     offset += length;
-    if (offset >= barLength) { measure += 1; offset -= barLength; }
+    measure += Math.floor(offset / size);
+    offset %= size;
     return position;
   });
 }
@@ -294,10 +332,11 @@ function measureColor(measure: number): string {
   return 'hsl(' + hue + ' 82% ' + light + '%)';
 }
 function positionLabel(position: { measure: number; offset: number }): string {
-  const beat = Math.floor(position.offset / pulse) + 1;
-  const fraction = position.offset % pulse;
-  const suffix = fraction === pulse / 4 ? ' + ¼' : fraction === pulse / 2 ? ' + ½'
-    : fraction === pulse * .75 ? ' + ¾' : fraction ? ' + ' + Number((fraction / pulse).toFixed(3)) : '';
+  const beatSize = beatLength();
+  const beat = Math.floor(position.offset / beatSize) + 1;
+  const fraction = position.offset % beatSize;
+  const suffix = fraction === beatSize / 4 ? ' + ¼' : fraction === beatSize / 2 ? ' + ½'
+    : fraction === beatSize * .75 ? ' + ¾' : fraction ? ' + ' + Number((fraction / beatSize).toFixed(3)) : '';
   return 'Compás ' + position.measure + ' · tiempo ' + beat + suffix;
 }
 function setRhythm(card: HTMLElement, rhythm: Rhythm): void {
@@ -474,7 +513,7 @@ chordCard.querySelector('.clear')!.addEventListener('click', () => {
   quick.focus();
 });
 function syncEditControls(): void {
-  chordLink.toggleAttribute('data-active', countWrittenChords(project.events) > 0);
+  chordLink?.toggleAttribute('data-active', countWrittenChords(project.events) > 0);
   const selected = editingIndex === null ? undefined : project.events[editingIndex];
   const chord = selected?.kind === 'chord' || (selected?.kind === 'note' && selected.fromWriter === true);
   noteCard.hidden = chord;
@@ -498,13 +537,14 @@ function insertionPosition(events: Entry[], index: number): { measure: number; o
   const lastIndex = events.length - 1;
   const last = positions[lastIndex];
   const offset = last.offset + units(events[lastIndex]);
-  return { measure: last.measure + Math.floor(offset / barLength), offset: offset % barLength };
+  return { measure: last.measure + Math.floor(offset / capacity()), offset: offset % capacity() };
 }
 function fitsMeasure(events: Entry[], measure: number, rhythm: Rhythm, omitIndex: number | null = null): boolean {
+  if (project.meter) return true;
   const positions = eventPositions(events);
   const used = events.reduce((sum, entry, index) =>
     index !== omitIndex && positions[index].measure === measure ? sum + units(entry) : sum, 0);
-  return used + units(rhythm) <= barLength || (used === 0 && units(rhythm) > barLength);
+  return used + units(rhythm) <= capacity() || (used === 0 && units(rhythm) > capacity());
 }
 function showBarWarning(message: string): void {
   if (editingIndex !== null) {
@@ -590,7 +630,7 @@ function noteDescription(entry: Entry, position: ReturnType<typeof eventPosition
   const heading = document.createElement('strong');
   heading.textContent = positionLabel(position);
   const duration = document.createElement('span');
-  const beats = Number((units(entry) / pulse).toFixed(3));
+  const beats = Number((units(entry) / beatLength()).toFixed(3));
   duration.textContent = rhythmName(entry) + ' · ' + beats + (beats === 1 ? ' pulso' : ' pulsos');
   info.append(heading, duration);
   if (entry.kind === 'rest') return info;
@@ -620,6 +660,8 @@ function noteDescription(entry: Entry, position: ReturnType<typeof eventPosition
 
 function clearHighlight(): void {
   startPoint = null;
+  if (goToEntry) goToEntry.hidden = true;
+  list.querySelector('.is-located')?.classList.remove('is-located');
   playPosition.textContent = 'Toca una nota para elegir el inicio';
   selectedEntry = null;
   pendingScroll = false;
@@ -628,7 +670,7 @@ function clearHighlight(): void {
 }
 
 function highlightEntry(): void {
-  const lookup = api.boundsLookup;
+  const lookup = api?.boundsLookup;
   const bars = activeScore?.tracks[0]?.staves[0]?.bars;
   const surface = preview.querySelector<HTMLElement>('.at-surface');
   const step = playback?.step ?? startPoint;
@@ -674,19 +716,46 @@ function highlightEntry(): void {
   }
 }
 
-preview.addEventListener('click', event => {
+function scorePointAt(event: MouseEvent): ScorePoint | undefined {
   const surface = preview.querySelector<HTMLElement>('.at-surface');
   if (!surface || imported) return;
   const rect = surface.getBoundingClientRect();
-  const beat = api.boundsLookup?.getBeatAtPos(event.clientX - rect.left, event.clientY - rect.top);
+  const beat = api?.boundsLookup?.getBeatAtPos(event.clientX - rect.left, event.clientY - rect.top);
   if (!beat) return;
   const bar = beat.voice.bar.index;
   const figure = writtenBars[bar]?.[beat.index];
   if (figure?.sourceIndex === undefined) return;
+  return { bar, beat:beat.index };
+}
+
+function locateCard(): void {
+  if (!startPoint) return;
+  const index = writtenBars[startPoint.bar]?.[startPoint.beat]?.sourceIndex;
+  if (index === undefined) return;
+  const card = list.querySelector<HTMLElement>('[data-entry-name="' + index + '"]')?.closest<HTMLElement>('.sequence-card');
+  if (!card) return;
+  const group = card.closest('.measure-group');
+  group?.querySelector<HTMLButtonElement>('.measure-toggle[aria-expanded="false"]')?.click();
+  card.classList.add('is-located');
+  card.querySelector<HTMLButtonElement>('.edit-entry')?.focus({ preventScroll:true });
+  card.scrollIntoView({ block:'center', behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
+
+goToEntry?.addEventListener('click', locateCard);
+preview.addEventListener('dblclick', event => {
+  const point = scorePointAt(event);
+  if (point && point.bar === startPoint?.bar && point.beat === startPoint.beat) locateCard();
+});
+preview.addEventListener('click', event => {
+  const point = scorePointAt(event);
+  if (!point) return;
+  const { bar, beat } = point;
+  const figure = writtenBars[bar][beat];
   stopPlayback();
   clearHighlight();
-  startPoint = { bar, beat:beat.index };
-  const entry = project.events[figure.sourceIndex];
+  startPoint = point;
+  if (goToEntry) goToEntry.hidden = false;
+  const entry = project.events[figure.sourceIndex!];
   playPosition.textContent = 'Inicio · Compás ' + (bar + 1) + ' · ' + sequenceName(entry);
   highlightEntry();
 });
@@ -694,7 +763,7 @@ preview.addEventListener('click', event => {
 function drawList(): void {
   list.replaceChildren();
   const end = insertionPosition(project.events, project.events.length);
-  total.textContent = 'Compás ' + end.measure + ' · ' + Number((end.offset / pulse).toFixed(2)) + ' de 4 pulsos';
+  total.textContent = 'Compás ' + end.measure + ' · ' + Number((end.offset / beatLength()).toFixed(2)) + ' de ' + capacity() / beatLength() + ' pulsos';
   undoButton.disabled = !sequenceHistory.length;
   count.textContent = project.events.length + (project.events.length === 1 ? ' elemento' : ' elementos');
   empty.classList.toggle('hidden', project.events.length > 0);
@@ -835,6 +904,7 @@ function render(): void {
   titleInput.value = project.title;
   tempoInput.value = String(project.tempo);
   paperTitle.textContent = project.title;
+  document.querySelector('#score-meter')!.textContent = signature().label;
   syncEditControls();
   drawList();
   barWarning.classList.add('hidden');
@@ -842,7 +912,7 @@ function render(): void {
   imported = false;
   activeScore = null;
   writtenBars = measures(project.events);
-  try { api.tex(texFor(project, writtenBars)); }
+  try { api?.tex(texFor(project, writtenBars)); }
   catch (error) { status.textContent = error instanceof Error ? error.message : 'No se pudo generar la partitura.'; }
 }
 function scheduleRender(): void {
@@ -850,6 +920,7 @@ function scheduleRender(): void {
   project.title = titleInput.value.slice(0, 80) || 'Sin título';
   project.tempo = Math.min(220, Math.max(40, Number(tempoInput.value) || 88));
   paperTitle.textContent = project.title;
+  document.querySelector('#score-meter')!.textContent = signature().label;
   saveLocal();
   renderTimer = window.setTimeout(render, 180);
 }
@@ -971,6 +1042,7 @@ function importOwn(value: unknown): void {
     format: 'la-nota-verde-score', version: 1,
     title: typeof source.title === 'string' ? source.title.slice(0, 80) : 'Práctica importada',
     tempo: Math.min(220, Math.max(40, Number(source.tempo) || 88)),
+    meter: meters.find(item => item.label === source.meter)?.label,
     events,
   };
   titleInput.value = project.title;
@@ -990,9 +1062,10 @@ function xmlEscape(value: string): string {
 }
 function musicXml(data: Project): string {
   const type: Record<Duration, string> = { 1:'whole',2:'half',4:'quarter',8:'eighth',16:'16th',32:'32nd' };
-  const bars = measures(data.events).map((bar, index) => {
+  const [beats, beatType] = signature(data).label.split('/');
+  const bars = measures(data.events, data).map((bar, index) => {
     const attributes = index === 0
-      ? '<attributes><divisions>240</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>'
+      ? '<attributes><divisions>240</divisions><key><fifths>0</fifths></key><time><beats>' + beats + '</beats><beat-type>' + beatType + '</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>'
       : '';
     const tempo = index === 0
       ? '<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>' + data.tempo + '</per-minute></metronome></direction-type><sound tempo="' + data.tempo + '"/></direction>'
@@ -1004,9 +1077,10 @@ function musicXml(data: Project): string {
         const ratio = tuplet(entry);
         const time = ratio ? '<time-modification><actual-notes>' + ratio[0] + '</actual-notes><normal-notes>' + ratio[1] + '</normal-notes></time-modification>' : '';
         const dot = entry.modifier === 'Puntillo' ? '<dot/>' : '';
-        const tie = entry.tie && note ? '<tie type="' + entry.tie + '"/>' : '';
+        const ties = entry.tie === 'continue' ? ['stop','start'] : entry.tie ? [entry.tie] : [];
+        const tie = note ? ties.map(value => '<tie type="' + value + '"/>').join('') : '';
         const technique = note
-          ? '<notations>' + (entry.tie ? '<tied type="' + entry.tie + '"/>' : '') + '<technical><string>' + note.string + '</string><fret>' + note.fret + '</fret></technical></notations>' : '';
+          ? '<notations>' + ties.map(value => '<tied type="' + value + '"/>').join('') + '<technical><string>' + note.string + '</string><fret>' + note.fret + '</fret></technical></notations>' : '';
         return '<note>' + (index ? '<chord/>' : '') + body + '<duration>' + (entry.remainder ?? units(entry)) + '</duration>' + tie + '<voice>1</voice><type>' + type[entry.duration] + '</type>' + dot + time + '<staff>1</staff>' + technique + '</note>';
       }).join('');
     }).join('');
@@ -1019,18 +1093,18 @@ function musicXml(data: Project): string {
     '<part id="P1">' + bars + '</part></score-partwise>';
 }
 function exportGp(): void {
-  if (!activeScore) { status.textContent = 'La partitura todavía se está generando. Intenta otra vez en un momento.'; return; }
+  if (!activeScore || !notation || !api) { status.textContent = 'La partitura todavía se está generando. Intenta otra vez en un momento.'; return; }
   try {
-    const bytes = new alphaTab.exporter.Gp7Exporter().export(activeScore, api.settings);
+    const bytes = new notation.exporter.Gp7Exporter().export(activeScore, api.settings);
     const fileBytes = new Uint8Array(bytes);
     download(new Blob([fileBytes.buffer], { type: 'application/octet-stream' }), filename(project.title, 'gp'));
     status.textContent = 'Archivo Guitar Pro 7+ exportado.';
   } catch (error) { status.textContent = error instanceof Error ? error.message : 'No se pudo exportar Guitar Pro.'; }
 }
 function exportTex(): void {
-  if (!activeScore) { status.textContent = 'La partitura todavía se está generando. Intenta otra vez en un momento.'; return; }
+  if (!activeScore || !notation || !api) { status.textContent = 'La partitura todavía se está generando. Intenta otra vez en un momento.'; return; }
   try {
-    const text = new alphaTab.exporter.AlphaTexExporter().exportToString(activeScore, api.settings);
+    const text = new notation.exporter.AlphaTexExporter().exportToString(activeScore, api.settings);
     download(new Blob([text], { type: 'text/plain;charset=utf-8' }), filename(project.title, 'atex'));
     status.textContent = 'Archivo AlphaTex exportado.';
   } catch (error) { status.textContent = error instanceof Error ? error.message : 'No se pudo exportar AlphaTex.'; }
@@ -1086,6 +1160,7 @@ async function openFile(file: File): Promise<void> {
     importOwn(JSON.parse(await file.text()));
     return;
   }
+  if (!api) throw new Error('La vista de la partitura no está disponible todavía.');
   if (name.endsWith('.atex') || name.endsWith('.alphatex') || name.endsWith('.txt')) {
     imported = true;
     activeScore = null;
@@ -1199,7 +1274,7 @@ function playSequence(): void {
         elapsed += figure.remainder ?? units(figure);
         if (figure.sourceIndex === undefined && barIndex === writtenBars.length - 1) return;
         steps.push({ time, bar:barIndex, beat:beatIndex });
-        if (figure.sourceIndex !== undefined && (figure.tie !== 'stop' || steps.length === 1)) {
+        if (figure.sourceIndex !== undefined && (!figure.tie || figure.tie === 'start' || steps.length === 1)) {
           const sound = figure.tie === 'start' ? project.events[figure.sourceIndex] : figure;
           for (const voice of ['guitar', 'piano'] as const) playEntry(sound, time, beatSeconds, outputs[voice], voice);
         }
@@ -1284,16 +1359,24 @@ document.querySelector<HTMLButtonElement>('#export-png')?.addEventListener('clic
 });
 
 try {
-  const cached = localStorage.getItem(storageKey);
+  const switchScore = document.querySelector<HTMLAnchorElement>('#score-switch')!;
+  switchScore.hidden = !progressionMode && !localStorage.getItem(progressionKey);
+  switchScore.href = progressionMode ? '/escribe' : '/escribe?progresion=1';
+  switchScore.textContent = progressionMode ? 'Volver a mi partitura' : 'Abrir mi progresión';
+  const incoming = progressionMode && sessionStorage.getItem(progressionTransfer);
+  const cached = incoming || localStorage.getItem(projectKey);
   if (cached) importOwn(JSON.parse(cached));
-  else if (!new URLSearchParams(location.search).has('acorde')) loadPractice('warmup');
+  if (incoming) {
+    sessionStorage.removeItem(progressionTransfer);
+    status.textContent = 'Progresión importada. Ya puedes editar los acordes y los silencios.';
+  } else if (!cached && !new URLSearchParams(location.search).has('acorde')) loadPractice('warmup');
 } catch { loadPractice('warmup'); }
 
 const params = new URLSearchParams(location.search);
 const transfer = params.get('acorde');
 const { duration } = readRhythm({duration:Number(params.get('duracion') ?? 1) as Duration});
 if (transfer !== null) {
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(null, '', location.pathname + (progressionMode ? '?progresion=1' : ''));
   const frets = transfer.split(',');
   if (frets.length === 6 && frets.every(fret => /^(x|[0-9]|1[0-9]|2[0-4])$/.test(fret))) {
     const notes = frets.flatMap((fret, i) => fret === 'x' ? [] : [{ string: 6 - i, fret: Number(fret) }]);
@@ -1311,3 +1394,7 @@ if (transfer !== null) {
     }
   }
 }
+
+// Keep the entry controls usable while the notation renderer loads.
+if (!writtenBars.length) render();
+void initScore();

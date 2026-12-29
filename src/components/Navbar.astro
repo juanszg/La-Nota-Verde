@@ -3,15 +3,14 @@ import GuitarNav from './guitar/GuitarNav.astro';
 import Brand from './Brand.astro';
 import Icon from '../icons/Icon.astro';
 import ThemeToggle from './ui/ThemeToggle.astro';
-import { navigationItems } from '../data/navigation';
+import Menu3D from './Menu3D.astro';
 const onScorePage = Astro.url.pathname.replace(/\/$/, '') === '/escribe';
 const onGuitarPage = Astro.url.pathname.replace(/\/$/, '') === '/guitarra/diapason';
 ---
 <header class="site-chrome sticky top-0 z-40 border-b border-white/15 text-white backdrop-blur-xl">
   <div class="relative mx-auto flex h-18 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
     <div class="flex items-center gap-3">
-      <button id="sidebar-toggle" class="hidden h-10 w-10 place-items-center rounded-xl text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:grid" type="button" aria-label="Expandir barra lateral" aria-expanded="false"><Icon name="menu" /></button>
-      <button id="mobile-menu-toggle" class="grid h-10 w-10 place-items-center rounded-xl text-white transition hover:bg-white/15 lg:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" type="button" aria-label="Abrir menú" aria-expanded="false"><Icon name="menu" /></button>
+      <button id="menu-toggle" class="grid h-11 w-11 place-items-center rounded-xl text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" type="button" aria-label="Abrir menú" aria-haspopup="dialog" aria-controls="menu-3d" aria-expanded="false"><Icon name="menu" size={25} /></button>
       {onScorePage && (
         <a id="return-to-chord" href="/herramientas#escribe-tu-acorde" aria-label="Volver a Escribe tu acorde" title="Volver a Escribe tu acorde">
           <Icon name="chord" />
@@ -21,10 +20,8 @@ const onGuitarPage = Astro.url.pathname.replace(/\/$/, '') === '/guitarra/diapas
     <div class="main-brand absolute left-1/2 -translate-x-1/2"><Brand /></div>
     <div class="flex items-center gap-1">{onGuitarPage && <GuitarNav />}<ThemeToggle /></div>
   </div>
-  <nav id="mobile-menu" class="hidden border-t border-[var(--border)] px-4 py-3 lg:hidden" aria-label="Navegación móvil">
-    <div class="grid gap-1">{navigationItems.map(({ label, href }) => <a class="glow-hover rounded-xl px-3 py-2.5 text-sm text-white/90 hover:bg-white/15 hover:text-white" href={href}>{label}</a>)}</div>
-  </nav>
 </header>
+<Menu3D />
 <style>
   #return-to-chord {
     display:grid; place-items:center; width:2.5rem; height:2.5rem; border-radius:50%;
@@ -54,12 +51,3 @@ const onGuitarPage = Astro.url.pathname.replace(/\/$/, '') === '/guitarra/diapas
     :global(.main-brand .brand-link) { gap:0; }
   }
 </style>
-<script is:inline>
-  const mobileButton = document.querySelector('#mobile-menu-toggle');
-  const mobileMenu = document.querySelector('#mobile-menu');
-  mobileButton?.addEventListener('click', () => {
-    const isOpen = mobileButton.getAttribute('aria-expanded') === 'true';
-    mobileButton.setAttribute('aria-expanded', String(!isOpen));
-    mobileMenu?.classList.toggle('hidden', isOpen);
-  });
-</script>

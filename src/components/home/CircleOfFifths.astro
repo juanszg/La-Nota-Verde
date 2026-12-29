@@ -1,0 +1,244 @@
+---
+import { majorKeys, minorKeys } from '../../scripts/fifths';
+
+function point(radius: number, angle: number) {
+  const radians = angle * Math.PI / 180;
+  return [200 + radius * Math.sin(radians), 200 - radius * Math.cos(radians)];
+}
+function segment(index: number, inner: boolean) {
+  const [r1, r2] = inner ? [80, 135] : [135, 196];
+  const a = index * 30 - 15;
+  const b = a + 30;
+  const path = `M${point(r2,a)}A${r2} ${r2} 0 0 1 ${point(r2,b)}L${point(r1,b)}A${r1} ${r1} 0 0 0 ${point(r1,a)}Z`;
+  const [x,y] = point((r1+r2)/2, index * 30);
+  return { path, x, y };
+}
+---
+<article id="circulo-de-quintas" class="tool-card fifths glow-hover surface rounded-3xl p-5 sm:p-7 lg:col-span-2">
+  <div class="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">Tonalidades</div>
+  <h3 class="mt-4 text-2xl font-bold">Círculo de quintas</h3>
+  <p class="mt-2 text-sm text-[var(--text-muted)]">Elige una tonalidad mayor en el anillo exterior o su relativa menor en el interior.</p>
+  <div class="fifths-layout">
+    <svg class="wheel" viewBox="0 0 400 400" role="group" aria-label="Círculo de quintas">
+      {majorKeys.map((_, index) => [false,true].map(inner => {
+        const {path,x,y} = segment(index, inner);
+        const label = inner ? minorKeys[index] : majorKeys[index];
+        return <g class:list={['segment', {inner}]} data-index={index} data-minor={String(inner)}
+          tabindex="0" role="button" aria-label={label} aria-pressed="false">
+          <path d={path}/><text x={x} y={y}>{label}</text>
+        </g>;
+      }))}
+      <circle cx="200" cy="200" r="70" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="2 7" />
+      <text class="center" x="200" y="193">♮</text>
+      <text class="center-key" x="200" y="224">C</text>
+    </svg>
+    <section class="key-panel" aria-label="Tonalidad seleccionada">
+      <div aria-live="polite">
+        <h4 class="key-name"></h4>
+        <p class="signature"></p>
+      </div>
+      <button type="button" class="enharmonic" hidden></button>
+      <div class="staff"></div>
+      <h5>Escala</h5>
+      <div class="scale row"></div>
+      <h5>Acordes del tono</h5>
+      <div class="chords row"></div>
+      <button type="button" class="listen">▶ Escuchar escala</button>
+      <p class="audio-error" role="status"></p>
+    </section>
+  </div>
+</article>
+
+<script>
+  import { tonality } from '../../scripts/fifths';
+  import { loadSamples, playSample } from '../../scripts/score-instruments';
+  const panel = document.querySelector<HTMLElement>('#circulo-de-quintas')!;
+  const segments = [...panel.querySelectorAll<SVGGElement>('.segment')];
+  const alternate = panel.querySelector<HTMLButtonElement>('.enharmonic')!;
+  const listen = panel.querySelector<HTMLButtonElement>('.listen')!;
+  const scale = panel.querySelector<HTMLElement>('.scale')!;
+  const chords = panel.querySelector<HTMLElement>('.chords')!;
+  const error = panel.querySelector<HTMLElement>('.audio-error')!;
+  let index = 0;
+  let minor = false;
+  let flat = false;
+  let current = tonality(index, minor, flat);
+  let context: AudioContext | undefined;
+  let output: GainNode | undefined;
+  let timer = 0;
+  let playingScale = false;
+
+  function stop() {
+    window.clearTimeout(timer);
+    output?.disconnect();
+    output = undefined;
+    playingScale = false;
+    listen.textContent = '▶ Escuchar escala';
+    panel.querySelectorAll('.playing').forEach(item => item.classList.remove('playing'));
+  }
+
+  async function play(degree?: number) {
+    const wasPlaying = playingScale && degree === undefined;
+    stop();
+    if (wasPlaying) return;
+    error.textContent = '';
+    try {
+      context ??= new AudioContext();
+      const voice = context.createGain();
+      output = voice;
+      voice.connect(context.destination);
+      playingScale = degree === undefined;
+      if (playingScale) listen.textContent = '■ Detener';
+      await Promise.all([context.resume(), loadSamples(context)]);
+      if (voice !== output) return;
+      const start = context.currentTime + .025;
+      if (degree === undefined) {
+        const notes = current.scale.map(note => note.midi);
+        [...notes, notes[0] + 12].forEach((midi, i) => playSample(voice, 'piano', midi, start + i * .28, .45));
+        timer = window.setTimeout(stop, 2450);
+      } else {
+        chords.children[degree].classList.add('playing');
+        current.chords[degree].pitches.forEach((midi, i) => playSample(voice, 'piano', midi, start + i * .04, 1.4));
+        timer = window.setTimeout(stop, 1550);
+      }
+    } catch {
+      stop();
+      error.textContent = 'No se pudo reproducir el sonido. Inténtalo de nuevo.';
+    }
+  }
+
+  function staff(n: number){
+    let s='<svg viewBox="0 0 300 140" role="img" aria-label="Armadura en clave de sol" fill="none" stroke="currentColor">';
+    for(let k=0;k<5;k++) s+=`<path d="M12 ${40+k*14}H288" stroke-width="1" opacity=".7"/>`;
+    s+='<path stroke-width="2.6" stroke-linecap="round" d="M48 84C40 84 38 72 48 69C60 66 68 78 62 88C54 100 32 96 32 78C32 62 58 50 58 32C58 20 52 16 48 24C44 32 46 48 49 64L55 104C57 118 42 120 40 110"/><circle cx="43" cy="110" r="4" fill="currentColor"/>';
+    const pos=n>0?[0,3,-1,2,5,1,4]:[4,1,5,2,6,3,7];
+    for(let k=0;k<Math.abs(n);k++){
+      const x=86+k*24,y=40+7*pos[k];
+      s+=n>0
+       ?`<g style="stroke:var(--accent)"><path stroke-width="1.8" d="M${x-3} ${y-13}V${y+15}M${x+4} ${y-15}V${y+13}"/><path stroke-width="4" d="M${x-8} ${y-3}L${x+9} ${y-8}M${x-8} ${y+8}L${x+9} ${y+3}"/></g>`
+       :`<g style="stroke:var(--accent)" stroke-width="2.4"><path d="M${x-5} ${y-22}V${y+8}C${x+5} ${y+3} ${x+10} ${y-3} ${x+6} ${y-6}C${x+3} ${y-8} ${x-2} ${y-6} ${x-5} ${y-2}"/></g>`;
+    }
+    return s+'</svg>';
+  }
+  
+  function render() {
+    stop();
+    current = tonality(index, minor, flat);
+    const { signature, key, relative } = current;
+    const count = Math.abs(signature);
+    const symbol = signature > 0 ? '♯' : '♭';
+    const accidentals = signature > 0 ? (count === 1 ? 'sostenido' : 'sostenidos') : (count === 1 ? 'bemol' : 'bemoles');
+    const description = count ? count + ' ' + accidentals : 'Sin alteraciones';
+    panel.querySelector('.key-name')!.textContent = current.scale[0].spanish + (minor ? ' menor' : ' mayor') + ' (' + key + ')';
+    panel.querySelector('.signature')!.textContent = description + ' · Relativa ' + relative;
+    panel.querySelector('.center')!.textContent = count ? count + symbol : '♮';
+    panel.querySelector('.center-key')!.textContent = key;
+    alternate.hidden = index !== 6;
+    alternate.textContent = 'Ver ' + (flat ? (minor ? 'D♯m' : 'F♯') : (minor ? 'E♭m' : 'G♭'));
+    panel.querySelector('.staff')!.innerHTML = staff(signature);
+    scale.innerHTML = current.scale.map(note => `<span>${note.name}<small>${note.spanish}</small></span>`).join('');
+    chords.innerHTML = current.chords.map((chord, i) => `<button type="button" data-degree="${i}" aria-label="Escuchar ${chord.name}">${chord.name}<small>${chord.degree}</small></button>`).join('');
+    segments.forEach(segment => {
+      const i = Number(segment.dataset.index);
+      const inner = segment.dataset.minor === 'true';
+      const selected = i === index && inner === minor;
+      segment.setAttribute('aria-pressed', String(selected));
+      segment.classList.toggle('near', !selected && [0,1,11].includes((i - index + 12) % 12));
+      if (i === 6) {
+        const label = flat ? (inner ? 'E♭m' : 'G♭') : (inner ? 'D♯m' : 'F♯');
+        segment.querySelector('text')!.textContent = label;
+        segment.setAttribute('aria-label', label);
+      }
+    });
+  }
+
+  segments.forEach(segment => {
+    function select() {
+      const next = Number(segment.dataset.index);
+      const nextMinor = segment.dataset.minor === 'true';
+      if (next !== 6 || index !== 6) flat = false;
+      else if (nextMinor === minor) flat = !flat;
+      index = next;
+      minor = nextMinor;
+      render();
+    }
+    segment.addEventListener('click', select);
+    segment.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        select();
+      }
+    });
+  });
+  alternate.addEventListener('click', () => { flat = !flat; render(); });
+  listen.addEventListener('click', () => play());
+  chords.addEventListener('click', event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-degree]');
+    if (button) play(Number(button.dataset.degree));
+  });
+  window.addEventListener('pagehide', stop);
+  render();
+</script>
+
+
+<style>
+  #circulo-de-quintas { scroll-margin-top:5.5rem; }
+  .fifths-layout {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center;
+    gap:clamp(1.25rem,3vw,3rem); width:100%; max-width:68rem; margin:1.5rem auto 0;
+  }
+  .wheel { width:100%; max-width:31rem; margin:auto; overflow:visible; }
+  .segment { cursor:pointer; outline:none; }
+  .segment path {
+    fill:var(--surface); stroke:color-mix(in srgb,var(--accent) 42%,var(--surface));
+    stroke-width:1.6; transition:fill .18s,stroke .18s;
+  }
+  .segment.inner path { fill:color-mix(in srgb,var(--accent) 9%,var(--surface)); }
+  .segment text, .center, .center-key {
+    font:700 23px 'Anonymous Pro',monospace; fill:var(--text-primary);
+    text-anchor:middle; dominant-baseline:central; pointer-events:none;
+  }
+  .segment.inner text { font-size:19px; }
+  .segment.near path { fill:color-mix(in srgb,var(--accent) 22%,var(--surface)); stroke:var(--accent); }
+  .segment[aria-pressed="true"] path { fill:var(--accent); stroke:var(--accent); filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent) 45%,transparent)); }
+  .segment[aria-pressed="true"] text { fill:var(--surface); }
+  .segment:hover path,.segment:focus-visible path { stroke:var(--text-primary); stroke-width:3; }
+  .center { font-size:36px; fill:var(--accent); }
+  .center-key { font-size:18px; }
+  .key-panel { min-width:0; padding:clamp(.75rem,2vw,1.5rem); border:1px solid var(--border); border-radius:1.2rem; background:var(--surface-glass); }
+  .key-name { font:700 clamp(1.4rem,2.6vw,2rem)/1.25 'Kode Mono',monospace; color:var(--accent); }
+  .signature { margin-top:.25rem; color:var(--text-muted); font-size:.9rem; }
+  .enharmonic { margin-top:.6rem; font-size:.85rem; color:var(--accent); padding:.4rem .75rem; border:1px solid var(--border); border-radius:.6rem; }
+  .staff { margin:.8rem 0; border:1px solid var(--border); border-radius:.9rem; background:var(--surface); }
+  .staff :global(svg) { width:100%; max-height:9.6rem; display:block; }
+  h5 { margin:.85rem 0 .4rem; font:700 .9rem 'Space Grotesk',sans-serif; color:var(--text-muted); }
+  .row { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.3rem; }
+  .row > :global(*) {
+    display:grid; place-items:center; gap:.15rem; border:1px solid var(--border); border-radius:.65rem;
+    padding:.6rem 0; background:var(--control-surface); font:700 1.05rem 'Anonymous Pro',monospace;
+  }
+  .row :global(small) { font:500 .75rem 'Space Grotesk',sans-serif; color:var(--text-muted); }
+  .chords :global(button) { min-height:3.2rem; background:var(--control-hover); }
+  .chords :global(button:hover), .chords :global(button.playing), .chords :global(button:focus-visible) { background:var(--accent); color:var(--surface); }
+  .chords :global(button:hover small), .chords :global(button.playing small), .chords :global(button:focus-visible small) { color:inherit; }
+  .listen { width:100%; margin-top:1rem; padding:.8rem; border-radius:.75rem; background:var(--accent); color:var(--surface); font-weight:700; }
+  .listen:hover { filter:brightness(1.1); }
+  .audio-error:not(:empty) { margin-top:.5rem; font-size:.85rem; }
+  @media (max-width:800px) {
+    .fifths-layout { grid-template-columns:1fr; max-width:32rem; }
+    .key-panel { padding:.8rem; }
+  }
+  @media (max-width:480px) {
+    .fifths { padding:1rem; }
+    .key-panel { padding:.6rem; }
+    .row { gap:.15rem; }
+    .row > :global(*) { font-size:.88rem; }
+    .row :global(small) { font-size:.68rem; }
+  }
+  @media (max-width:365px) {
+    .row { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  }
+  @media (min-width:840px) and (orientation:landscape) {
+    .is-tool-zen .wheel { max-width:min(40rem,70vh); }
+  }
+</style>

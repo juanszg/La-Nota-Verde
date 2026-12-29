@@ -1,0 +1,143 @@
+---
+import { patterns, progressions, shapes } from '../../data/strumming';
+import Icon from '../../icons/Icon.astro';
+---
+<section id="rasgueo" data-guitar-section tabindex="-1" aria-labelledby="strum-title">
+  <header>
+    <h2 id="strum-title"><Icon name="pulse" size={28}/> Cambios de acordes y rasgueo</h2>
+    <p>Un acorde por compás en 4/4. Cuenta cuatro pulsos antes de empezar y prepara el siguiente acorde en el tercer pulso.</p>
+  </header>
+  <div class="settings">
+    <label>Progresión
+      <select id="strum-progression">
+        {progressions.map((chords,index) => <option value={index}>{chords.join(' · ')}</option>)}
+      </select>
+    </label>
+    <label>Rasgueo
+      <select id="strum-pattern">
+        {patterns.map((pattern,index) => <option value={index} selected={index===1}>{pattern.name}</option>)}
+      </select>
+    </label>
+    <div class="tempo">
+      <label for="strum-tempo">Tempo <output for="strum-tempo">60 BPM</output></label>
+      <div>
+        <button type="button" data-adjust="-5" aria-label="Reducir cinco BPM">−</button>
+        <input id="strum-tempo" type="range" min="40" max="180" value="60" step="1" />
+        <button type="button" data-adjust="5" aria-label="Aumentar cinco BPM">+</button>
+      </div>
+    </div>
+  </div>
+  <div class="transport">
+    <button type="button" id="strum-start" aria-pressed="false">▶ Empezar</button>
+    <label><input type="checkbox" id="strum-click" checked/> Metrónomo</label>
+    <label><input type="checkbox" id="strum-guide" checked/> Guitarra guía</label>
+    <span id="strum-status" role="status">Listo · G</span>
+  </div>
+  <div class="rhythm" aria-label="Rasgueo en ocho subdivisiones">
+    {Array.from({length:8}, (_, i) => (
+      <div class="stroke"><small>{i % 2 === 0 ? i / 2 + 1 : 'y'}</small><b>{patterns[1].strokes[i]}</b></div>
+    ))}
+  </div>
+  <p class="legend">↓ Abajo　↑ Arriba　· Sin tocar</p>
+  {progressions.map((chords, index) => (
+    <div class="diagrams" hidden={index!==0} data-progression={index}>
+      {chords.map((chord, i) => {
+        const {frets,fingers} = shapes[chord];
+        return <figure class="diagram" data-chord={chord}>
+          <figcaption><strong>{chord}</strong><span>Compás {i+1}</span></figcaption>
+          <div class="shape" role="img" aria-label={chord + ' · Trastes de sexta a primera cuerda: ' + frets.map(f => f<0?'X':f).join(' ')}>
+            <div class="open-strings">
+              {frets.map(fret => <span>{fret<0?'×':fret===0?'○':''}</span>)}
+            </div>
+            <div class="neck">
+              {Array.from({length:6}, (_, string) => <i style={`left:${string*20}%`}/>)}
+              {chord==='F' && <span class="barre"></span>}
+              {frets.map((fret, string) => fret>0 && <b style={`left:${string*20}%;top:${(fret-.5)*25}%`}>{fingers[string]}</b>)}
+            </div>
+            <div class="open-strings">{['E','A','D','G','B','e'].map(name => <span>{name}</span>)}</div>
+          </div>
+        </figure>;
+      })}
+    </div>
+  ))}
+  <p class="legend">6.ª a 1.ª cuerda · × Silencia · ○ Al aire · 1 Índice · 2 Medio · 3 Anular · 4 Meñique</p>
+</section>
+
+<script>
+  import '../../scripts/strum-trainer';
+</script>
+
+<style>
+  #rasgueo {
+    --gold:#ffcc73; --green:var(--accent);
+    margin-top:1.5rem; padding:clamp(1rem,3vw,2.5rem); border-radius:1.3rem;
+    border:1px solid var(--border); border-top:3px solid var(--green);
+    background:var(--card-grain) var(--surface-raised); color:var(--text-primary);
+  }
+  header h2 { display:flex; align-items:center; gap:.6rem; font:700 clamp(1.8rem,4vw,3rem)/1.1 'Josefin Slab',Georgia,serif; }
+  header h2 :global(svg) { color:var(--green); flex:none; }
+  header p,.legend { color:var(--text-muted); line-height:1.6; margin-top:.5rem; font-size:.9rem; }
+  .settings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin-top:1.3rem; }
+  .settings label { display:grid; gap:.4rem; font-size:.85rem; font-weight:700; }
+  select,.tempo button,.transport button { min-height:2.8rem; border:1px solid var(--border); border-radius:.75rem; padding:.5rem .7rem; font-weight:700; background:var(--surface); }
+  select { width:100%; min-width:0; font:700 .95rem 'Anonymous Pro',monospace; }
+  .tempo label { display:flex; justify-content:space-between; }
+  .tempo output { color:var(--green); font:700 1.1rem 'Anonymous Pro',monospace; }
+  .tempo div { display:flex; gap:.6rem; margin-top:.4rem; align-items:center; }
+  .tempo button { width:2.8rem; font-size:1.3rem; }
+  input { accent-color:var(--green); }
+  .tempo input { flex:1; min-width:0; }
+  .transport { display:flex; align-items:center; gap:.8rem 1.25rem; flex-wrap:wrap; margin-top:1rem; }
+  .transport button { min-width:9rem; background:var(--green); color:var(--surface); }
+  .transport button[aria-pressed="true"] { background:#ffbc81; color:#39220c; }
+  .transport label { display:flex; align-items:center; gap:.45rem; font-size:.85rem; cursor:pointer; }
+  .transport input { width:1.15rem; height:1.15rem; }
+  #strum-status { font-weight:700; color:var(--green); margin-left:auto; }
+  .rhythm { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:.35rem; margin-top:1.1rem; }
+  .stroke { display:grid; justify-items:center; gap:.15rem; padding:.5rem 0; border:1px solid var(--border); border-radius:.7rem; background:var(--control-surface); }
+  .stroke small { font-size:.78rem; color:var(--text-muted); }
+  .stroke b { font:700 1.7rem/1.1 'Anonymous Pro',monospace; }
+  .stroke:nth-child(odd) { border-top:2px solid var(--green); }
+  .stroke.is-current { background:var(--green); color:var(--surface); box-shadow:0 0 15px #16db6538; }
+  .stroke.is-current small { color:inherit; }
+  .legend { font-size:.8rem; }
+  .diagrams { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; margin-top:1.2rem; }
+  .diagrams[hidden] { display:none; }
+  .diagram { padding:1rem .7rem; border:2px solid var(--border); background:var(--surface); border-radius:1rem; }
+  .diagram.is-current { border-color:var(--green); box-shadow:0 0 18px #16db6530; background:color-mix(in srgb,var(--green) 8%,var(--surface)); }
+  .diagram.is-next { border-color:var(--gold); background:color-mix(in srgb,var(--gold) 8%,var(--surface)); }
+  figcaption { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem; }
+  figcaption strong { font:700 1.8rem/1 'Anonymous Pro',monospace; }
+  figcaption span { font-size:.75rem; color:var(--text-muted); }
+  .is-current figcaption { color:var(--green); }
+  .is-next figcaption { color:var(--gold); }
+  .shape { width:min(85%,10rem); margin:.5rem auto 0; }
+  .open-strings { display:grid; grid-template-columns:repeat(6,1fr); margin-inline:-10%; font:700 .9rem/1.7 'Anonymous Pro',monospace; text-align:center; }
+  .open-strings:last-child { color:var(--text-muted); }
+  .neck { position:relative; aspect-ratio:1.15; border-top:4px solid var(--text-primary); background:repeating-linear-gradient(to bottom,transparent 0 calc(25% - 1px),var(--text-muted) calc(25% - 1px) 25%); }
+  .neck i { position:absolute; top:0; bottom:0; width:1.5px; background:var(--text-muted); transform:translateX(-50%); }
+  .neck b,.barre { position:absolute; background:var(--green); color:var(--surface); border-radius:2rem; }
+  .neck b { transform:translate(-50%,-50%); display:grid; place-items:center; width:clamp(1.1rem,2vw,1.65rem); aspect-ratio:1; font:700 .85rem 'Anonymous Pro',monospace; }
+  .barre { top:12.5%; width:100%; height:1rem; transform:translateY(-50%); }
+  :global(:root[data-theme='light']) #rasgueo { --gold:#96570b; }
+  @media(max-width:800px) {
+    .settings { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .tempo { grid-column:1/-1; }
+    .diagrams { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
+    .transport { gap:.65rem; }
+    #strum-status { margin-left:0; flex-basis:100%; }
+    .diagram { padding:.75rem .55rem; }
+    .shape { width:min(78%,9rem); }
+  }
+  @media(max-width:540px) {
+    .settings { grid-template-columns:1fr; gap:.7rem; }
+    .transport button { width:100%; }
+    .rhythm { gap:.2rem; }
+    .stroke b { font-size:1.35rem; }
+    .neck b { font-size:.75rem; }
+    figcaption span { font-size:.68rem; }
+    .open-strings { font-size:.78rem; }
+    .diagram { container-type:inline-size; }
+    .neck b { width:min(1.15rem,15cqw); }
+  }
+</style>

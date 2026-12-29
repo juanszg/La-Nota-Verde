@@ -1,0 +1,142 @@
+---
+import { families, chordBank, durations, meters, slotCount } from '../../data/progression';
+import Icon from '../../icons/Icon.astro';
+---
+<section id="progresion" data-guitar-section tabindex="-1" aria-labelledby="progression-title">
+  <header>
+    <h2 id="progression-title"><Icon name="note" size={28}/> Forma tu progresión</h2>
+    <p>Arrastra un acorde a un espacio o selecciona el espacio y toca el acorde. Los espacios vacíos se omiten al escribir la partitura.</p>
+  </header>
+  <div class="settings">
+    <label>Familia de acordes
+      <select id="progression-family">{families.map((family,i) => <option value={i}>{family.label}</option>)}</select>
+    </label>
+    <label>Compás
+      <select id="progression-meter">{meters.map((meter,i) => <option value={i}>{meter.label}</option>)}</select>
+    </label>
+    <label>Tempo · BPM por negra
+      <input id="progression-tempo" type="number" value="88" min="40" max="220" step="1" inputmode="numeric"/>
+    </label>
+  </div>
+  <div class="palette" aria-label="Acordes disponibles" role="group">
+    {chordBank.map((family,i) => family.map(chord => (
+      <button type="button" data-family={i} data-chord={chord.name} hidden={i!==0} draggable="true"
+        aria-label={'Añadir ' + chord.name} title={chord.name}>
+        <strong>{chord.name}</strong>
+        <small>{chord.frets.map(fret => fret < 0 ? '×' : fret).join(' ')}</small>
+      </button>
+    )))}
+    <button type="button" data-chord="Silencio" draggable="true"><strong>Silencio</strong><small>𝄽</small></button>
+  </div>
+  <div class="sequence-heading">
+    <h3>Secuencia</h3>
+    <span id="progression-count" aria-live="polite">0 de 10</span>
+  </div>
+  <div class="slots" role="group" aria-label="Diez espacios de la progresión">
+    {Array.from({length:slotCount}, (_,i) => (
+      <button type="button" data-slot={i} aria-pressed={i===0} aria-label={'Espacio ' + (i+1)}>
+        <span>{i+1}</span><strong>+</strong><small>Vacío</small>
+      </button>
+    ))}
+  </div>
+  <div class="slot-controls">
+    <label><span id="duration-label">Duración del espacio 1</span>
+      <select id="progression-duration">{durations.map(item => <option value={item.length}>{item.label}</option>)}</select>
+    </label>
+    <div class="move">
+      <button type="button" data-move="-1" aria-label="Mover a la izquierda" title="Mover a la izquierda">←</button>
+      <button type="button" data-move="1" aria-label="Mover a la derecha" title="Mover a la derecha">→</button>
+      <button type="button" id="progression-remove">Quitar</button>
+    </div>
+  </div>
+  <div class="preview-heading">
+    <h3>Partitura y tablatura</h3>
+    <span id="progression-summary"></span>
+    <button type="button" id="progression-export" disabled>Exportar a Escribe ↗</button>
+    <button type="button" id="progression-play" disabled>▶ Escuchar</button>
+    <label class="click"><input type="checkbox" id="progression-click"/> Metrónomo</label>
+  </div>
+  <p id="progression-status" role="status"></p>
+  <div class="paper">
+    <p id="progression-empty">Añade un acorde para ver la partitura.</p>
+    <div id="progression-score" aria-label="Partitura de la progresión"></div>
+  </div>
+</section>
+
+<script>
+  import '../../scripts/progression-builder';
+</script>
+
+<style>
+  #progresion {
+    margin-top:1.5rem; padding:clamp(1rem,3vw,2.5rem); border-radius:1.3rem;
+    border:1px solid var(--border); border-top:3px solid var(--accent);
+    background:var(--card-grain) var(--surface-raised); color:var(--text-primary);
+  }
+  h2 { display:flex; align-items:center; gap:.65rem; font:700 clamp(1.8rem,4vw,3rem)/1.1 'Josefin Slab',Georgia,serif; }
+  h2 :global(svg) { color:var(--accent); flex:none; }
+  header p { color:var(--text-muted); font-size:.92rem; line-height:1.55; margin-top:.55rem; }
+  .settings { display:grid; gap:.8rem; grid-template-columns:2fr 1fr 1fr; margin:1.3rem 0 .9rem; }
+  label { display:grid; gap:.4rem; font-size:.85rem; font-weight:700; min-width:0; }
+  select,input[type="number"],button {
+    min-height:2.75rem; border:1px solid var(--border); border-radius:.75rem; padding:.5rem .7rem;
+    color:var(--text-primary); background:var(--surface); font-weight:700; font-size:.9rem;
+  }
+  select,input[type="number"] { width:100%; min-width:0; font-family:'Anonymous Pro',monospace; }
+  button:enabled:hover,button:focus-visible,select:focus-visible,input:focus-visible { border-color:var(--accent); outline:2px solid var(--accent); outline-offset:2px; }
+  button:disabled { opacity:.5; cursor:default; }
+  .palette,.slots { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:.55rem; }
+  .palette { grid-template-columns:repeat(7,minmax(0,1fr)); }
+  .palette button,.slots button { display:grid; place-items:center; gap:.3rem; padding:.65rem .2rem; min-width:0; }
+  .palette button[hidden] { display:none; }
+  button[draggable="true"] { cursor:grab; }
+  .palette strong,.slots strong { font:700 1.3rem/1.1 'Anonymous Pro',monospace; }
+  .palette small,.slots small { color:var(--text-muted); font:500 .75rem/1.35 'Space Grotesk',sans-serif; }
+  .palette small { font-family:'Anonymous Pro',monospace; }
+  .sequence-heading,.preview-heading,.slot-controls,.move { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; }
+  .sequence-heading,.preview-heading { margin:1.4rem 0 .65rem; }
+  h3 { font-size:1.1rem; font-weight:800; }
+  #progression-count,#progression-summary { color:var(--text-muted); font-size:.85rem; }
+  .slots button { position:relative; min-height:6.4rem; border-style:dashed; background:var(--control-surface); }
+  .slots button > span { font:700 .75rem 'Anonymous Pro',monospace; color:var(--text-muted); }
+  .slots button[data-filled] { border-style:solid; background:var(--surface); }
+  .slots button[aria-pressed="true"] { border:2px solid var(--accent); background:var(--control-hover); }
+  .slots button.is-playing,.slots button.drop-target { background:var(--accent); color:var(--surface); }
+  .slots button.is-playing :is(span,small),.slots button.drop-target :is(span,small) { color:inherit; }
+  .slot-controls { margin-top:.9rem; align-items:end; }
+  .slot-controls label { flex:1 1 13rem; max-width:23rem; }
+  .move button { min-width:2.75rem; }
+  #progression-remove { color:#ff7889; }
+  :global(:root[data-theme='light']) #progression-remove { color:#aa2238; }
+  #progression-export { background:#2866dc; color:white; box-shadow:0 3px 8px #153b8426; }
+  #progression-export:hover:not(:disabled) { background:#194fb7; }
+  #progression-play { margin-left:auto; background:var(--accent); color:var(--surface); }
+  .click { display:flex; align-items:center; gap:.45rem; }
+  .click input { width:1.15rem; height:1.15rem; accent-color:var(--accent); }
+  #progression-status:not(:empty) { font-size:.85rem; margin:.5rem 0; }
+  .paper { background:white; color:#121212; padding:1rem; border-radius:1rem; overflow-x:auto; }
+  #progression-empty { text-align:center; color:#45564b; padding:1.2rem 0; font-size:.9rem; }
+  #progression-score :global(svg) { display:block; }
+  @media(max-width:1000px) {
+    .slots { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    .palette { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  }
+  @media(max-width:620px) {
+    #progresion { padding:.9rem; }
+    .settings { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .settings label:first-child { grid-column:1/-1; }
+    .palette { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .slots { gap:.35rem; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .slots button { min-height:4.5rem; }
+    .slots strong { font-size:1.05rem; }
+    .slots small { font-size:.75rem; overflow-wrap:anywhere; }
+    .palette small { font-size:.68rem; }
+    .slot-controls label { max-width:none; }
+    .preview-heading h3 { flex-basis:100%; }
+    .paper { padding:.4rem; }
+    #progression-play { margin-left:0; }
+  }
+  @media(max-width:385px) {
+    .slots button > span { position:absolute; top:.4rem; left:.45rem; }
+  }
+</style>

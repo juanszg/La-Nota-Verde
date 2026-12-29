@@ -16,9 +16,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <p class="text-[10px] font-bold uppercase tracking-[.18em] text-[var(--accent)]">Composición</p>
               <h2 id="editor-heading" class="mt-2 text-xl font-bold">Nueva frase</h2>
             </div>
-            <span class="rounded-full border border-[var(--border)] px-3 py-1 text-[9px] text-[var(--text-muted)]">4/4 · afinación estándar</span>
+            <span class="rounded-full border border-[var(--border)] px-3 py-1 text-[9px] text-[var(--text-muted)]"><span id="score-meter">4/4</span> · afinación estándar</span>
           </div>
 
+          <a id="score-switch" hidden class="mt-3 text-xs font-bold text-[var(--accent)] underline"></a>
           <label for="score-title" class="mt-5 block text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Nombre de la práctica</label>
           <input id="score-title" maxlength="80" class="editor-input mt-2 w-full rounded-xl px-3 py-3 text-xs" value="Mi primera idea" />
 
@@ -34,7 +35,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
           <div class="mt-6 border-t border-[var(--border)] pt-5">
             <div class="flex items-center justify-between gap-3">
-              <div><h3 class="text-xs font-bold">Secuencia por compás</h3><p class="mt-1 text-[9px] leading-4 text-[var(--text-muted)]">Inserta en el lugar elegido, edita o elimina. Cada compás admite hasta 4 pulsos.</p></div>
+              <div><h3 class="text-xs font-bold">Secuencia por compás</h3><p class="mt-1 text-[9px] leading-4 text-[var(--text-muted)]">Inserta en el lugar elegido, edita o elimina.</p></div>
               <span id="note-count" class="text-[9px] text-[var(--text-muted)]" aria-live="polite">0 notas</span>
             </div>
             <div class="sequence-tools">
@@ -70,6 +71,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <option value="guitar">Guitarra acústica</option>
               <option value="piano">Piano</option>
             </select>
+            <button type="button" id="go-to-entry" hidden>Haz doble click para ir a la edición</button>
             <span id="play-position" aria-live="polite">Toca una nota para elegir el inicio</span>
           </div>
 
@@ -158,6 +160,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   }
   .score-transport [data-play-score] { background:var(--accent); color:#062413; }
   .score-transport button:disabled { opacity:.55; }
+  .score-transport #go-to-entry {
+    font-size:.78rem; min-height:2rem; padding:.35rem .65rem; color:var(--accent);
+    border-color:var(--border); background:var(--control-surface);
+  }
   .score-transport span { font-size:.8rem; color:var(--text-muted); }
   .score-transport select { min-width:0; max-width:100%; }
   .score-preview :global(.at-surface) { cursor:pointer; }
@@ -237,6 +243,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     background:color-mix(in srgb, var(--measure-color) 7%, var(--control-surface));
     box-shadow:0 3px 9px #0002;
     transition:border-color .2s,box-shadow .2s;
+  }
+  #note-list .sequence-card.is-located {
+    border-color:#46a8ff;
+    box-shadow:0 0 0 2px #46a8ff55, 0 0 18px #46a8ff44;
   }
   #note-list .sequence-card:hover, #note-list .sequence-card.is-editing {
     border-color:var(--measure-color);

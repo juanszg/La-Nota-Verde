@@ -3,6 +3,7 @@ export const navigationItems = [
   { label: 'Herramientas', href: '/herramientas', icon: 'spark' },
   { label: 'Aprender', href: '/aprender', icon: 'book' },
   { label: 'Escribe', href: '/escribe', icon: 'note' },
+  { label: 'Guitarra', href: '/guitarra/diapason', icon: 'guitar' },
   { label: 'Empezar', href: '/#empezar', icon: 'wave' },
 ];
 
